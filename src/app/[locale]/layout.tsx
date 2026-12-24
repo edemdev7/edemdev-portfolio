@@ -25,10 +25,10 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   return (
     <html lang={locale} className={`${anybody.variable} ${schibsted.variable}`} suppressHydrationWarning>
       <head><IntroScript /></head>
-      <body>
+      {/* Browser extensions (ColorZilla, Grammarly…) add attributes to <body> before React starts: not a mismatch of ours. */}
+      <body suppressHydrationWarning>
         <a href="#main" className="fixed left-3 top-3 z-[100] -translate-y-24 rounded bg-ink px-4 py-3 font-semibold text-night focus:translate-y-0">{ui(locale).skipToContent}</a>
-        <Providers locale={locale}>
-          <Header locale={locale} />
+        <Providers header={<Header locale={locale} />}>
           {children}
           <Footer locale={locale} />
         </Providers>

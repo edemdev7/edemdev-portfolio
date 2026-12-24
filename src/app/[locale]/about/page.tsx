@@ -36,7 +36,7 @@ export default async function About({ params }: Props) {
       <Parallax className="relative">
         <div className="absolute inset-x-0 top-0 h-[min(88svh,820px)]"><PageScene s={s} /><div className="absolute inset-x-0 -bottom-px h-1/2 bg-linear-to-b from-transparent to-ground" /></div>
         <div className="shell relative grid gap-10 pb-10 pt-32 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-end lg:gap-16 lg:pt-36">
-          <Image src={profile.images.portrait.src} width={1200} height={1500} alt={d.portraitAlt} priority sizes="(max-width: 1023px) 92vw, 42vw" className="order-2 w-full rounded shadow-[0_0_0_6px_#fff3e6] lg:order-1" />
+          <div data-cue className="sweep order-2 overflow-hidden rounded shadow-[0_0_0_6px_#fff3e6] lg:order-1"><Image src={profile.images.portrait.src} width={1200} height={1500} alt={d.portraitAlt} priority sizes="(max-width: 1023px) 92vw, 42vw" className="w-full" data-zoom /></div>
           <div className="order-1 lg:order-2">
             <h1><span className="wide block text-[clamp(2.4rem,1rem+3.5vw,4.3rem)]" data-widen>Character</span><span className="mid mt-3 block text-[clamp(1.25rem,2.4vw,2rem)] text-[#ffe3c2]">{s.plain[locale]}</span></h1>
             <div className="mt-8 rounded bg-ground/90 p-5 sm:p-8"><h2 className="!text-[1.6rem]">{d.identity}</h2>
@@ -54,14 +54,14 @@ export default async function About({ params }: Props) {
       </Parallax>
 
       <section className="shell band">
-        <div className="max-w-[64ch] text-xl leading-relaxed [&>p+p]:mt-6">{profile.about.map((p, i) => <p key={i}>{p[locale]}</p>)}</div>
+        <div className="max-w-[64ch] text-xl leading-relaxed [&>p+p]:mt-6">{profile.about.map((p, i) => <p key={i} data-lines>{p[locale]}</p>)}</div>
       </section>
 
       <section className="bg-[#ff8a3d] text-night">
         <div className="shell band">
           <h2>{d.specialties}</h2>
           <ul className="mt-10 grid gap-x-14 gap-y-9 md:grid-cols-2">
-            {profile.specialties.map((x) => <li key={x.name.en}><h3 className="narrow !text-[clamp(1.7rem,3.2vw,2.7rem)]">{x.name[locale]}</h3><p className="mt-2 max-w-[46ch] text-lg">{x.text[locale]}</p></li>)}
+            {profile.specialties.map((x) => <li key={x.name.en}><h3 data-wipe className="narrow !text-[clamp(1.7rem,3.2vw,2.7rem)]">{x.name[locale]}</h3><p data-lines className="mt-2 max-w-[46ch] text-lg">{x.text[locale]}</p></li>)}
           </ul>
         </div>
       </section>
@@ -70,7 +70,7 @@ export default async function About({ params }: Props) {
         <div>
           <h2>{d.approach}</h2>
           <ol className="mt-8">
-            {profile.approach.map((x) => <li key={x.name.en} className="border-t border-line py-6"><h3>{x.name[locale]}</h3><p className="mt-2 max-w-[58ch] text-soft">{x.text[locale]}</p></li>)}
+            {profile.approach.map((x) => <li key={x.name.en} className="border-t border-line py-6"><h3>{x.name[locale]}</h3><p data-lines className="mt-2 max-w-[58ch] text-soft">{x.text[locale]}</p></li>)}
           </ol>
         </div>
         <div className="grid content-start gap-14">

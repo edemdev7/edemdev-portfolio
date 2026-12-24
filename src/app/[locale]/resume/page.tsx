@@ -27,7 +27,7 @@ export default async function Resume({ params }: Props) {
           <h2 className="sr-only">{d.slots}</h2>
           <ol className="grid gap-4">
             {cvFiles.map((c, i) => c.file !== null ? (
-              <li key={c.locale} className="rounded bg-[linear-gradient(120deg,#1d7f8c,#0f3f5e_70%)] p-5 sm:p-7">
+              <li key={c.locale} style={{ "--i": i } as React.CSSProperties} data-cue className="slot relative overflow-hidden rounded bg-[linear-gradient(120deg,#1d7f8c,#0f3f5e_70%)] p-5 sm:p-7">
                 <div className="flex gap-5">
                   <Image src={profile.images.card.src} width={800} height={800} alt="" sizes="132px" className="size-24 flex-none rounded sm:size-33" />
                   <div>

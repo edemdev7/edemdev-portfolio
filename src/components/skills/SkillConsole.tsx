@@ -3,6 +3,7 @@ import { m } from "framer-motion";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { TLink } from "@/components/motion/TLink";
 import type { Category, Level } from "@/data/skills";
+import { TURN, type Turn } from "@/lib/turn";
 import type { Locale } from "@/i18n/config";
 import { ui } from "@/i18n/translations";
 import type { Skill } from "@/lib/skills";
@@ -30,12 +31,18 @@ export function SkillConsole({ locale, skills, categories, years }: Props) {
   const name = (s: Skill) => (typeof s.name === "string" ? s.name : s.name[locale]);
   const levels = (Object.keys(order) as Level[]).filter((lv) => skills.some((s) => s.level === lv));
 
+  /** The camera of the page turns towards another part of town (see Parallax.tsx). */
+  const show = (i: number) => {
+    setCat(categories[i]!.id);
+    window.dispatchEvent(new CustomEvent<Turn>(TURN, { detail: { at: i / (categories.length - 1), light: i } }));
+  };
+
   const arrows = (e: KeyboardEvent) => {
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
     if (!step) return;
     e.preventDefault();
     const i = (categories.findIndex((c) => c.id === cat) + step + categories.length) % categories.length;
-    setCat(categories[i]!.id); tabs.current[i]?.focus();
+    show(i); tabs.current[i]?.focus();
   };
 
   return (
@@ -44,7 +51,7 @@ export function SkillConsole({ locale, skills, categories, years }: Props) {
         {categories.map((c, i) => {
           const on = c.id === cat;
           return (
-            <button key={c.id} ref={(el) => { tabs.current[i] = el; }} role="tab" id={`tab-${c.id}`} aria-selected={on} aria-controls={`panel-${c.id}`} tabIndex={on ? 0 : -1} onClick={() => setCat(c.id)}
+            <button key={c.id} ref={(el) => { tabs.current[i] = el; }} role="tab" id={`tab-${c.id}`} aria-selected={on} aria-controls={`panel-${c.id}`} tabIndex={on ? 0 : -1} onClick={() => show(i)}
               className={`relative flex min-h-12 flex-none items-center rounded px-4 text-left lg:w-full lg:rounded-none lg:border-t lg:border-line lg:px-0 lg:py-3 ${on ? "bg-accent text-night lg:bg-transparent lg:text-ink" : "bg-ink/10 text-soft hover:text-ink lg:bg-transparent"}`}>
               {on && <m.span layoutId="skill-mark" className="absolute -left-4 top-1/2 hidden size-2.5 -translate-y-1/2 rounded-full bg-accent lg:block" />}
               <span className={`${on ? "mid" : "narrow"} whitespace-nowrap text-[1.15rem] lg:whitespace-normal lg:text-[1.4rem]`}>{c.name}</span>
@@ -73,7 +80,7 @@ export function SkillConsole({ locale, skills, categories, years }: Props) {
                             <span className="text-lg font-semibold">{name(s)}</span>
                             <span className="flex items-center gap-2 text-[.95rem] text-soft"><Mark level={s.level} />{d.levels[s.level]}</span>
                           </span>
-                          <span className="strip col-start-2 sm:col-start-auto" aria-hidden>{s.usage.map((u) => <i key={u.id} className={u.kind} style={{ left: `${u.left}%`, width: `${u.width}%` }} />)}</span>
+                          <span className="strip col-start-2 sm:col-start-auto" aria-hidden>{s.usage.map((u) => <i key={u.id} className={u.kind} style={{ left: `${u.left}%`, width: `${u.width}%`, "--i": i } as React.CSSProperties} />)}</span>
                         </button>
                         {on && <div className="px-3 py-4 xl:hidden"><Detail s={s} locale={locale} name={name(s)} /></div>}
                       </m.li>

@@ -27,10 +27,10 @@ export function Timeline({ rows, years, visit }: { rows: Row[]; years: { year: n
   };
 
   return (
-    <div className="relative">
-      <div className="relative ms-[38%] hidden h-8 lg:block" aria-hidden>
+    <div className="story">
+      <div className="story-axis hidden lg:block" aria-hidden><div className="relative ms-[38%] h-8">
         {years.map((y) => <span key={y.year} className="mid absolute text-[1.05rem] text-soft" style={{ left: `${y.left}%` }}>{y.year}</span>)}
-      </div>
+      </div></div>
       <ol className="border-b border-line">
         {rows.map((r) => {
           const on = open === r.id;
@@ -40,7 +40,7 @@ export function Timeline({ rows, years, visit }: { rows: Row[]; years: { year: n
                 <button type="button" onClick={() => toggle(r.id)} aria-expanded={on} aria-controls={`p-${r.id}`} className="group grid w-full items-center gap-x-6 gap-y-3 py-5 text-left lg:grid-cols-[38%_1fr] lg:gap-0">
                   <span className="flex items-start justify-between gap-4 lg:pe-8">
                     <span>
-                      <span className={`block text-[clamp(1.35rem,2.2vw,1.8rem)] leading-tight transition-colors ${on ? "mid text-accent" : "narrow group-hover:text-accent"}`}>{r.company}</span>
+                      <span className={`story-name block text-[clamp(1.35rem,2.2vw,1.8rem)] leading-tight transition-colors ${on ? "mid text-accent" : "narrow group-hover:text-accent"}`}><i className="bulb" aria-hidden />{r.company}</span>
                       <span className="mt-1 block font-sans font-normal [font-stretch:normal]">{r.role}</span>
                       <span className="block font-sans text-[.95rem] font-normal text-soft [font-stretch:normal] lg:hidden">{r.period}</span>
                     </span>
@@ -50,7 +50,7 @@ export function Timeline({ rows, years, visit }: { rows: Row[]; years: { year: n
                     <span className="absolute inset-0 hidden lg:block">{years.map((y) => <i key={y.year} className="absolute inset-y-0 w-px bg-line" style={{ left: `${y.left}%` }} />)}</span>
                     <span className="absolute inset-0 rounded-sm bg-ink/10 lg:hidden" />
                     <m.span initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true }} transition={{ duration: 0.7, ease: [0.2, 0.8, 0.2, 1] }}
-                      className={`absolute inset-y-0 origin-left rounded-sm lg:inset-y-2 ${on ? "bg-accent" : "bg-[#a9508f] group-hover:bg-accent"} ${r.ongoing ? "lg:rounded-r-none" : ""}`} style={{ left: `${r.left}%`, width: `${r.width}%` }} />
+                      className={`story-bar absolute inset-y-0 origin-left rounded-sm lg:inset-y-2 ${on ? "bg-accent" : "bg-[#a9508f] group-hover:bg-accent"} ${r.ongoing ? "lg:rounded-r-none" : ""}`} style={{ left: `${r.left}%`, width: `${r.width}%` }} />
                     <span className={`absolute top-1/2 hidden -translate-y-1/2 whitespace-nowrap bg-ground px-1.5 font-sans text-[.95rem] font-semibold [font-stretch:normal] lg:block`}
                       style={r.left + r.width > 55 ? { right: `${100 - r.left + 1.2}%` } : { left: `${r.left + r.width + 1.2}%` }}>{r.duration}</span>
                   </span>

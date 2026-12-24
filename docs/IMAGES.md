@@ -15,6 +15,8 @@ Le personnage est un dessin original en style cartoon. Les yeux, les sourcils, l
 
 Pour le remplacer par une autre illustration, transmettez à l'illustrateur la photo d'origine, les dimensions ci-dessus et la lumière : orange à droite, turquoise à gauche.
 
+L'accueil affiche d'abord `edem-full.webp`, puis les calques animés de `public/character/rig`. Si vous changez l'illustration, changez les deux, ou supprimez le bloc `{load && …}` dans `src/components/home/Character.tsx` pour garder une image fixe.
+
 ## Captures des missions (`public/missions`)
 
 1. Format conseillé : environ 1880 × 820, WebP ou PNG, sans donnée personnelle visible.

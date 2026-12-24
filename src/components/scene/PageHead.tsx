@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Film } from "@/components/motion/Film";
 import { Parallax } from "@/components/motion/Parallax";
 import { section, type SectionId } from "@/data/sections";
 import type { Locale } from "@/i18n/config";
@@ -7,7 +8,7 @@ import { PageScene } from "./Scene";
 /** Page wrapper: sets the hour's colours and the title over its scene. */
 export function Page({ id, children }: { id: SectionId; children: ReactNode }) {
   const s = section(id);
-  return <main id="main" tabIndex={-1} style={{ "--ground": s.ground, "--accent": s.accent } as React.CSSProperties}>{children}</main>;
+  return <main id="main" tabIndex={-1} style={{ "--ground": s.ground, "--accent": s.accent } as React.CSSProperties}>{children}<Film /></main>;
 }
 
 export function PageHead({ id, locale, intro }: { id: SectionId; locale: Locale; intro?: string }) {

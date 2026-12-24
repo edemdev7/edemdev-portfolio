@@ -1,14 +1,12 @@
 import type { Metadata } from "next";
 import { TLink } from "@/components/motion/TLink";
 import { HomeStage } from "@/components/home/HomeStage";
-import { Backdrop, Layer } from "@/components/scene/Scene";
 import { Page } from "@/components/scene/PageHead";
 import { site } from "@/config/site";
 import { cvFor } from "@/data/cv";
 import { experiences } from "@/data/experiences";
 import { profile } from "@/data/profile";
 import { projects } from "@/data/projects";
-import { section } from "@/data/sections";
 import { contact } from "@/data/socials";
 import type { Locale } from "@/i18n/config";
 import { ui } from "@/i18n/translations";
@@ -37,10 +35,10 @@ export default async function Home({ params }: Props) {
   return (
     <Page id="home">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(person).replace(/</g, "\\u003c") }} />
-      <HomeStage locale={locale} behind={<Backdrop s={section("home")} />}
-        front={<><Layer src="glints" className="fill" style={{ top: "62%", height: "38%", left: "16%" }} /><Layer src="stilts" className="fill" style={{ top: "54%", height: "25%" }} /></>} />
+      <div>{/* The stage stays in place while this part rises over it, for as long as this block lasts. */}
+      <HomeStage locale={locale} />
 
-      <section className="shell band">
+      <div className="rise"><section className="shell band">
         <h2>{d.briefTitle}</h2>
         <p className="mt-5 max-w-[60ch] text-xl leading-relaxed">{profile.summary[locale]}</p>
         <div className="mt-12 grid gap-12 lg:grid-cols-[1fr_1.6fr] lg:gap-20">
@@ -58,19 +56,20 @@ export default async function Home({ params }: Props) {
             <TLink href={`/${locale}/skills`} className="link mt-5 inline-block py-2">{d.allSkills}</TLink>
           </div>
         </div>
-      </section>
+      </section></div>
+      </div>
 
       <section className="shell pb-[clamp(3.5rem,8vw,7rem)]">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <h2>{d.missions}</h2>
           <TLink href={`/${locale}/projects`} className="link py-2">{d.allMissions}</TLink>
         </div>
-        <ul className="-mx-[clamp(1.15rem,4vw,3.5rem)] mt-8 flex snap-x gap-4 overflow-x-auto px-[clamp(1.15rem,4vw,3.5rem)] pb-3 lg:grid lg:grid-cols-4">
+        <ul data-travel className="-mx-[clamp(1.15rem,4vw,3.5rem)] mt-8 flex snap-x gap-4 overflow-x-auto px-[clamp(1.15rem,4vw,3.5rem)] pb-3 lg:grid lg:grid-cols-4 lg:overflow-visible">
           {projects.map((p) => (
-            <li key={p.slug} className="w-[72vw] max-w-[330px] flex-none snap-center lg:w-auto lg:max-w-none">
-              <TLink href={`/${locale}/projects/${p.slug}`} className="group block">
+            <li key={p.slug} data-mission className="w-[72vw] max-w-[330px] flex-none snap-center lg:w-auto lg:max-w-none">
+              <TLink href={`/${locale}/projects/${p.slug}`} poster={p.poster} className="group block">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <span className="block overflow-hidden rounded"><img src={p.poster} alt="" width={1200} height={750} loading="lazy" className="w-full transition-transform duration-500 group-hover:scale-105" /></span>
+                <span data-frame className="block overflow-hidden rounded"><img src={p.poster} alt="" width={1200} height={750} loading="lazy" className="w-full transition-transform duration-500 group-hover:scale-105" /></span>
                 <span className="mid mt-3 block text-xl group-hover:text-accent">{p.name}</span>
                 <span className="text-soft">{p.type[locale]}</span>
               </TLink>
@@ -81,7 +80,7 @@ export default async function Home({ params }: Props) {
 
       <section className="bg-harmattan text-night">
         <div className="shell flex flex-col items-start justify-between gap-7 py-14 lg:flex-row lg:items-center">
-          <h2 className="max-w-[20ch]">{d.readyTitle}</h2>
+          <h2 data-lines className="max-w-[20ch]">{d.readyTitle}</h2>
           <div className="flex flex-wrap gap-3">
             <TLink href={`/${locale}/contact`} className="btn bg-night text-ink hover:bg-plum">{d.write}</TLink>
             <a href={cvFor(locale).file} download className="btn shadow-[inset_0_0_0_2px_#0d0420] hover:bg-night hover:text-ink">{ui(locale).nav.downloadCv}</a>

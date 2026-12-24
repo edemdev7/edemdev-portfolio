@@ -56,9 +56,13 @@ export function ContactForm({ locale }: { locale: Locale }) {
   };
 
   if (state === "sent") return (
-    <m.div ref={done} tabIndex={-1} role="status" initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="rounded bg-lagoon p-8 text-night sm:p-12">
+    <m.div ref={done} tabIndex={-1} role="status" initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="overflow-hidden rounded bg-lagoon text-night">
+      {/* The message leaves for the horizon. */}
+      <div className="crossing" aria-hidden><i className="sun" /><i className="sea" />{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/scenes/pirogue.svg" alt="" /></div>
+      <div className="p-8 sm:p-12">
       <p className="mid text-[clamp(1.4rem,2.6vw,2rem)]">{d.sent}</p>
       <button type="button" onClick={() => { opened.current = Date.now(); setState("idle"); }} className="btn mt-7 bg-night text-ink hover:bg-plum">{d.again}</button>
+      </div>
     </m.div>
   );
 

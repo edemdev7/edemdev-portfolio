@@ -1,17 +1,21 @@
 import type { Metadata } from "next";
 import { Page, PageHead } from "@/components/scene/PageHead";
+import { Road } from "@/components/story/Road";
 import { Timeline, type Row } from "@/components/story/Timeline";
 import { Txt, visible } from "@/components/ui/Txt";
 import { site } from "@/config/site";
 import { cvFor } from "@/data/cv";
 import { education } from "@/data/education";
 import { experiences } from "@/data/experiences";
+import { section } from "@/data/sections";
 import { skillDef } from "@/data/skills";
 import type { Locale } from "@/i18n/config";
 import { ui } from "@/i18n/translations";
 import { formatDuration, formatMonth, monthsBetween } from "@/lib/dates";
 import { pageMetadata } from "@/lib/seo";
 import { axis } from "@/lib/skills";
+
+const stops = experiences.map((e) => ({ id: e.id, sign: e.start.slice(0, 4) }));
 
 type Props = { params: Promise<{ locale: Locale }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -53,9 +57,9 @@ export default async function Experience({ params }: Props) {
   return (
     <Page id="experience">
       <PageHead id="experience" locale={locale} intro={d.intro} />
-      <section className="shell pb-[clamp(3.5rem,8vw,7rem)] pt-8">
+      <section>
         <h2 className="sr-only">{d.chart}</h2>
-        <Timeline rows={rows} years={years} visit={d.visit} />
+        <Road s={section("experience")} stops={stops}><Timeline rows={rows} years={years} visit={d.visit} /></Road>
       </section>
       <section className="bg-[#ff5d94] text-night">
         <div className="shell band">
@@ -64,7 +68,7 @@ export default async function Experience({ params }: Props) {
             {education.map((e) => (
               <li key={e.id} className="grid gap-x-10 gap-y-2 border-t-2 border-night/80 py-6 lg:grid-cols-[1fr_1.7fr_1fr]">
                 <p className="font-semibold">{formatMonth(e.start, locale)} – {formatMonth(e.end, locale)}</p>
-                <div><h3 className="narrow !text-[clamp(1.5rem,2.6vw,2.1rem)]">{e.title[locale]}</h3><p className="mt-1 text-lg">{e.school}, {e.place[locale]}</p></div>
+                <div><h3 data-wipe className="narrow !text-[clamp(1.5rem,2.6vw,2.1rem)]">{e.title[locale]}</h3><p className="mt-1 text-lg">{e.school}, {e.place[locale]}</p></div>
                 {(!e.status.todo || site.showPlaceholders) && <p>{e.status.todo
                   ? <span>{e.status[locale]} <span className="inline-block rounded-sm border-[1.5px] border-dashed border-night px-2 font-semibold">{ui(locale).toConfirm}</span></span>
                   : e.status[locale]}</p>}

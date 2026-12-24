@@ -53,6 +53,7 @@ Tout est dans `src/data`. Les guides détaillés :
 
 - [Projets, expériences, compétences, CV et traductions](docs/CONTENU.md)
 - [Images et personnage](docs/IMAGES.md)
+- [Animations et caméra](docs/ANIMATIONS.md)
 
 ## Organisation
 
@@ -71,7 +72,7 @@ public/              personnage, décors, affiches des missions, CV
 
 ## Choix à connaître
 
-- **Partage des animations** : GSAP gère l'intro, les transitions de page, la parallaxe et les titres. Framer Motion gère les composants. Aucun élément n'est animé par les deux à la fois.
+- **Partage des animations** : GSAP gère la caméra, l'intro, les transitions de page et les titres. Framer Motion gère les composants. Aucun élément n'est animé par les deux à la fois.
 - **Intro** : jouée une fois par navigateur, passable à tout moment (bouton, Échap ou défilement), absente si le visiteur demande moins d'animations. Le bouton « Revoir l'intro » est en pied de page.
 - **Son** : coupé par défaut, synthétisé dans le navigateur (`src/lib/ambience.ts`). Aucun fichier audio, donc aucun droit à acquérir.
 - **Pas de 3D** : React Three Fiber n'est pas installé. Les décors en SVG donnent la profondeur voulue pour une fraction du poids.
