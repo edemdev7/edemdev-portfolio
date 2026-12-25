@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import "../globals.css";
 import { Footer } from "@/components/layout/Footer";
@@ -8,17 +7,17 @@ import { IntroScript } from "@/components/layout/IntroScript";
 import { Providers } from "@/components/motion/Providers";
 import { site } from "@/config/site";
 import { fontVariables } from "@/fonts";
-import { isLocale, locales } from "@/i18n/config";
+import { defaultLocale, isLocale, locales } from "@/i18n/config";
 import { ui } from "@/i18n/translations";
 
-export const dynamicParams = false;
+// `dynamicParams = false` here would also close the articles published after the build: each fixed page sets it instead.
 export const generateStaticParams = () => locales.map((locale) => ({ locale }));
 export const viewport: Viewport = { themeColor: "#160a30", colorScheme: "dark", viewportFit: "cover" };
 export const metadata: Metadata = { metadataBase: new URL(site.url), title: { default: "Edem KPOMACHI, Software Engineer", template: "%s | Edem KPOMACHI" } };
 
 export default async function LocaleLayout({ children, params }: { children: ReactNode; params: Promise<{ locale: string }> }) {
-  const { locale } = await params;
-  if (!isLocale(locale)) notFound();
+  // An address such as /package.json reaches this layout with a strange language: its page answers 404, dressed in French.
+  const { locale: asked } = await params, locale = isLocale(asked) ? asked : defaultLocale;
   return (
     <html lang={locale} className={fontVariables} suppressHydrationWarning>
       <head><IntroScript /></head>

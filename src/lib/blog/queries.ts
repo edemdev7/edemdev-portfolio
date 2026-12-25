@@ -52,6 +52,10 @@ export async function countArticles() {
   return { all: rows.reduce((t, r) => t + r.n, 0), draft: n("draft"), published: n("published"), scheduled: n("scheduled"), archived: n("archived") };
 }
 
+/** A translation cut short, by a deployment for example, would otherwise look endless. */
+export const englishState = (a: { translation: "pending" | "failed" | null; translationNote: string | null; translationAt: Date | null }): { state: "pending" | "failed" | null; note: string | null } =>
+  (a.translation === "pending" && Date.now() - (a.translationAt?.getTime() ?? 0) > 6 * 60_000 ? { state: "failed", note: "La traduction a été interrompue." } : { state: a.translation, note: a.translationNote });
+
 export async function getArticle(id: string) {
   if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) return null;
   const a = await db().query.article.findFirst({ where: eq(article.id, id), with: { cover: true, translations: true, tags: true, live: { columns: { locale: true, slug: true, updatedAt: true } } } });
@@ -61,7 +65,8 @@ export async function getArticle(id: string) {
     categoryId: a.categoryId, cover: a.cover ? asMedia(a.cover) : null, tagIds: a.tags.map((t) => t.tagId),
     changed: a.live.some((l) => a.updatedAt > l.updatedAt), live: a.live.map((l) => ({ locale: l.locale, slug: l.slug })),
     media: await mediaOf(mediaIn(...a.translations.map((t) => t.content))),
-    translations: a.translations.map(({ locale, slug, title, subtitle, description, seoTitle, seoDescription, content }) => ({ locale, slug, title, subtitle, description, seoTitle, seoDescription, content })),
+    english: englishState(a),
+    translations: a.translations.map(({ locale, slug, title, subtitle, description, seoTitle, seoDescription, content, auto }) => ({ locale, slug, title, subtitle, description, seoTitle, seoDescription, content, auto })),
   };
 }
 export type ArticleFull = NonNullable<Awaited<ReturnType<typeof getArticle>>>;

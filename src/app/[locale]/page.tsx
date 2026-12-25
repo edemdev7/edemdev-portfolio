@@ -14,6 +14,7 @@ import { formatMonth } from "@/lib/dates";
 import { pageMetadata } from "@/lib/seo";
 import { getSkills } from "@/lib/skills";
 
+export const dynamicParams = false;
 type Props = { params: Promise<{ locale: Locale }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

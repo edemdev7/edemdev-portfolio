@@ -16,8 +16,12 @@ export function Timeline({ rows, years, visit }: { rows: Row[]; years: { year: n
     const wanted = new URLSearchParams(window.location.search).get("m");
     if (!wanted || !rows.some((r) => r.id === wanted)) return;
     setOpen(wanted);
-    const timer = setTimeout(() => document.getElementById(`m-${wanted}`)?.scrollIntoView({ block: "start" }), 500);
-    return () => clearTimeout(timer);
+    // Aimed at again while the page settles, unless the visitor has taken over.
+    const aim = () => document.getElementById(`m-${wanted}`)?.scrollIntoView({ block: "start" });
+    const timers = [500, 1100, 1900].map((at) => window.setTimeout(aim, at)), stop = () => timers.forEach(clearTimeout);
+    const hands = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+    hands.forEach((e) => window.addEventListener(e, stop, { once: true, passive: true }));
+    return () => { stop(); hands.forEach((e) => window.removeEventListener(e, stop)); };
   }, [rows]);
 
   const toggle = (id: string) => {

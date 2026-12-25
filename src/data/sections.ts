@@ -1,6 +1,6 @@
 import { l, type L10n } from "@/lib/text";
 
-export type SectionId = "home" | "about" | "experience" | "skills" | "projects" | "resume" | "contact";
+export type SectionId = "home" | "about" | "experience" | "skills" | "projects" | "blog" | "resume" | "contact";
 
 /**
  * The site is one night in Cotonou: each page has its own hour, and its sky follows.
@@ -44,6 +44,11 @@ export const sections: Section[] = [
     id: "projects", path: "/projects", game: "Missions", plain: l("Projets", "Projects"), hour: "00:00",
     sky: ["#0a0524", "#200b4a", "#46146f", "#8a1f80", "#e0397f"], sea: ["#8a1f7a", "#180838"], ground: "#14072e", accent: "#ff4f94",
     light: { kind: "moon", x: 74, y: 28, size: 11 },
+  },
+  {
+    id: "blog", path: "/blog", game: "Radio", plain: l("Blog", "Blog"), hour: "02:30",
+    sky: ["#05031c", "#110a3a", "#25135f", "#4a2191", "#7a3fc4"], sea: ["#321876", "#0a0626"], ground: "#0f0828", accent: "#b98cff",
+    light: { kind: "moon", x: 24, y: 24, size: 9 },
   },
   {
     id: "resume", path: "/resume", game: "Save game", plain: l("CV", "Resume"), hour: "05:40",

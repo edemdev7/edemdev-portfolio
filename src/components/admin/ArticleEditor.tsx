@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useCallback, useDeferredValue, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import type { Doc } from "@/db/schema";
-import { addTag, addTranslation, articleVersion, deleteArticle, describeMedia, discardChanges, duplicateArticle, publishArticle, removeTranslation, saveDraft, withdrawArticle } from "@/lib/blog/actions";
+import { addTag, addTranslation, articleVersion, deleteArticle, describeMedia, discardChanges, duplicateArticle, publishArticle, readEnglish, removeTranslation, saveDraft, translateArticle, withdrawArticle } from "@/lib/blog/actions";
 import type { ArticleFull, MediaItem } from "@/lib/blog/queries";
 import { LIMIT, SLUG, type Fail, type Result } from "@/lib/blog/rules";
 import { cleanDoc, same } from "@/lib/blog/format";
@@ -24,10 +24,10 @@ const RichEditor = dynamic(() => import("./editor/RichEditor"), { ssr: false, lo
 
 type Locale = "fr" | "en";
 type View = "write" | "both" | "read";
-type Text = { slug: string; title: string; subtitle: string; description: string; seoTitle: string; seoDescription: string; content: Doc };
+type Text = { slug: string; title: string; subtitle: string; description: string; seoTitle: string; seoDescription: string; content: Doc; auto: boolean };
 type Draft = { categoryId: string | null; cover: MediaItem | null; tagIds: string[]; texts: Partial<Record<Locale, Text>> };
 type Saving = { kind: "saved" | "waiting" | "saving" } | { kind: "error"; fail: Fail };
-type Named = { id: string; name: string };
+type Named = { id: string; name: string; en?: string | null };
 
 const NAMES = { fr: "Français", en: "Anglais" } as const;
 const OFFLINE: Fail = { ok: false, code: "failed", message: "La connexion est coupée." };
@@ -35,22 +35,25 @@ const isDraftSlug = (s: string) => /^brouillon-[0-9a-f]{8}$/.test(s);
 const read = (a: ArticleFull): Draft => ({ categoryId: a.categoryId, cover: a.cover, tagIds: a.tagIds, texts: Object.fromEntries(a.translations.map(({ locale, content, ...t }) => [locale, { ...t, content: cleanDoc(content) ?? content }])) });
 const call = <T extends object>(p: Promise<Result<T>>): Promise<Result<T>> => p.catch(() => OFFLINE);
 
+/** The texts Edem writes: the automatic English comes from the server, unless he is correcting it. */
+const own = (texts: Draft["texts"], hand?: boolean) => Object.fromEntries(Object.entries(texts).filter(([, t]) => !t!.auto || hand).map(([l, { auto: _, ...t }]) => [l, t]));
+
 /** Mirrors unsaved text on this device: a lost connection, a closed tab or a flat battery loses nothing. */
 const shelf = {
-  put(id: string, version: number, draft: Draft) { try { localStorage.setItem(`studio:${id}`, JSON.stringify({ version, draft, at: Date.now() })); } catch { /* full or refused: the server copy remains */ } },
+  put(id: string, version: number, draft: Draft, hand: boolean) { try { localStorage.setItem(`studio:${id}`, JSON.stringify({ version, draft, hand, at: Date.now() })); } catch { /* full or refused: the server copy remains */ } },
   get(id: string) {
     try {
-      const kept = JSON.parse(localStorage.getItem(`studio:${id}`) ?? "null") as { version: number; draft: Draft; at: number } | null;
+      const kept = JSON.parse(localStorage.getItem(`studio:${id}`) ?? "null") as { version: number; draft: Draft; hand?: boolean; at: number } | null;
       return kept && Object.values(kept.draft.texts).every((t) => cleanDoc(t?.content)) ? kept : null;
     } catch { return null; }
   },
   drop(id: string) { try { localStorage.removeItem(`studio:${id}`); } catch { /* nothing to drop */ } },
 };
 
-export function ArticleEditor({ article, categories, tags, site, author, start: first }: { article: ArticleFull; categories: Named[]; tags: Named[]; site: string; author: string; start: Locale }) {
+export function ArticleEditor({ article, categories, tags, site, author, translator, start: first }: { article: ArticleFull; categories: Named[]; tags: Named[]; site: string; author: string; translator: string | null; start: Locale }) {
   const router = useRouter();
   const [draft, setDraft] = useState(() => read(article));
-  const [locale, setLocale] = useState<Locale>(article.translations.some((t) => t.locale === first) ? first : article.translations[0]!.locale);
+  const [locale, setLocale] = useState<Locale>(article.translations.some((t) => t.locale === first) || (first === "en" && translator) ? first : article.translations[0]!.locale);
   const [status, setStatus] = useState({ state: article.state, publishedAt: article.publishedAt, changed: article.changed, live: article.live });
   const [saving, setSaving] = useState<Saving>({ kind: "saved" });
   const [taken, setTaken] = useState<string[]>([]);
@@ -60,31 +63,36 @@ export function ArticleEditor({ article, categories, tags, site, author, start: 
   const [open, setOpen] = useState<"" | "cover" | "when" | "delete" | "withdraw" | "discard" | "language" | "history">("");
   const [view, setView] = useState<View>("write");
   const [seed, setSeed] = useState(0); // changes when the text is replaced from outside the editor
+  const [seedEn, setSeedEn] = useState(0); // the same for the English alone: the French keeps its cursor and its undo
   const [library] = useState(() => createLibrary(article.media));
   const media = useSyncExternalStore(library.listen, library.list, library.list);
   const [busy, start] = useTransition();
   const locales = (["fr", "en"] as const).filter((l) => draft.texts[l]);
-  const text = draft.texts[locale]!;
+  const [english, setEnglish] = useState(article.english);
+  const absent = !draft.texts[locale]; // the automatic English, before its first translation
+  const text = draft.texts[locale] ?? draft.texts.fr ?? draft.texts.en!;
 
   /* ---------- Saving ---------- */
 
-  const now = useRef({ draft, version: article.version, saved: Object.fromEntries(article.translations.map((t) => [t.locale, t.slug])) as Partial<Record<Locale, string>>, taken: [] as string[], edits: 0, stored: 0, timer: 0, flying: null as Promise<boolean> | null, stop: false });
+  const now = useRef({ draft, version: article.version, saved: Object.fromEntries(article.translations.map((t) => [t.locale, t.slug])) as Partial<Record<Locale, string>>, taken: [] as string[], hand: false, edits: 0, stored: 0, timer: 0, flying: null as Promise<boolean> | null, stop: false });
 
   const save = useCallback(async (replacing = false): Promise<boolean> => {
     const n = now.current;
     window.clearTimeout(n.timer);
     if (n.flying) { await n.flying; if (!replacing && n.edits === n.stored) return true; }
     if ((n.stop && !replacing) || (n.edits === n.stored && !replacing)) return n.edits === n.stored;
-    const turn = n.edits, sent = n.draft;
+    const turn = n.edits, sent = n.draft, hand = n.hand;
     const goodSlug = (l: Locale, s: string) => (SLUG.test(s) && s.length <= LIMIT.slug && !n.taken.includes(`${l}/${s}`) ? s : n.saved[l]!);
-    const translations = (Object.entries(sent.texts) as [Locale, Text][]).map(([l, { slug, ...t }]) => ({ ...t, locale: l, slug: goodSlug(l, slug) }));
+    const translations = (Object.entries(sent.texts) as [Locale, Text][]).filter(([, t]) => !t.auto || hand).map(([l, { slug, auto: _, ...t }]) => ({ ...t, locale: l, slug: goodSlug(l, slug) }));
     setSaving({ kind: "saving" });
     const work = (async () => {
       const r = await call(saveDraft({ id: article.id, version: n.version, categoryId: sent.categoryId, coverId: sent.cover?.id ?? null, tagIds: sent.tagIds, translations, replacing }));
       if (r.ok) {
         n.version = r.version; n.stored = turn; n.stop = false;
         for (const t of translations) n.saved[t.locale] = t.slug;
-        if (n.edits === turn) { shelf.drop(article.id); setSaving({ kind: "saved" }); } else shelf.put(article.id, n.version, n.draft);
+        if (r.english === "hand" && n.draft.texts.en?.auto) { n.draft = { ...n.draft, texts: { ...n.draft.texts, en: { ...n.draft.texts.en, auto: false } } }; setDraft(n.draft); }
+        if (n.edits === turn) n.hand = false;
+        if (n.edits === turn) { shelf.drop(article.id); setSaving({ kind: "saved" }); } else shelf.put(article.id, n.version, n.draft, n.hand);
         setStatus((s) => (s.live.length ? { ...s, changed: true } : s));
         return true;
       }
@@ -110,18 +118,18 @@ export function ArticleEditor({ article, categories, tags, site, author, start: 
     const n = now.current;
     n.draft = next(n.draft); n.edits++;
     setDraft(n.draft); setProblem(undefined); setDone("");
-    shelf.put(article.id, n.version, n.draft);
+    shelf.put(article.id, n.version, n.draft, n.hand);
     if (n.stop) return;
     setSaving((s) => (s.kind === "error" && s.fail.code === "auth" ? s : { kind: "waiting" }));
     window.clearTimeout(n.timer);
     n.timer = window.setTimeout(() => void save(), 1200);
   }, [article.id, save]);
-  const write = (part: Partial<Text>) => change((d) => ({ ...d, texts: { ...d.texts, [locale]: { ...d.texts[locale]!, ...part } } }));
+  const write = (part: Partial<Text>) => { if (locale === "en") now.current.hand = true; change((d) => ({ ...d, texts: { ...d.texts, [locale]: { ...d.texts[locale]!, ...part } } })); };
 
   useEffect(() => {
     const n = now.current;
     const left = shelf.get(article.id);
-    if (left && !same(left.draft.texts, read(article).texts)) setFound(left); else shelf.drop(article.id);
+    if (left && !same(own(left.draft.texts, left.hand), own(read(article).texts, left.hand))) setFound(left); else shelf.drop(article.id);
     // The back button, or a tab opened yesterday, can show an old copy.
     const check = async () => {
       if (document.hidden || n.edits !== n.stored || n.flying) return;
@@ -139,8 +147,30 @@ export function ArticleEditor({ article, categories, tags, site, author, start: 
     };
   }, [article, router, save]);
 
+  /* ---------- Automatic English ---------- */
+
+  const receive = useCallback(async () => {
+    const r = await call(readEnglish(article.id)), n = now.current;
+    if (!r.ok) return;
+    const { text: en, live, ...rest } = r.english;
+    setEnglish(rest);
+    setStatus((s) => ({ ...s, live }));
+    if (rest.state === "pending" || !en || n.hand) return;
+    const { content, ...t } = en, clean = cleanDoc(content) ?? content;
+    if (same(n.draft.texts.en, { ...t, content: clean })) return;
+    n.saved.en = en.slug;
+    n.draft = { ...n.draft, texts: { ...n.draft.texts, en: { ...t, content: clean } } };
+    setDraft(n.draft); setSeedEn((x) => x + 1);
+  }, [article.id]);
+  useEffect(() => {
+    if (english.state !== "pending") return;
+    const timer = window.setInterval(() => { if (!document.hidden) void receive(); }, 2500);
+    return () => window.clearInterval(timer);
+  }, [english.state, receive]);
+
   /* ---------- What the buttons do ---------- */
 
+  const online = status.state === "published" || status.state === "scheduled";
   /** Always on a saved text: what is published is what is on screen. */
   const act = (work: () => Promise<Result<object>>, after?: (r: Record<string, unknown>) => void) => start(async () => {
     setProblem(undefined); setDone("");
@@ -150,17 +180,20 @@ export function ArticleEditor({ article, categories, tags, site, author, start: 
     setOpen("");
     after?.(r as unknown as Record<string, unknown>);
   });
-  const slugProblem = (l: Locale) => { const s = draft.texts[l]!.slug; return !SLUG.test(s) ? "Lettres sans accent, chiffres et tirets seulement." : taken.includes(`${l}/${s}`) ? "Un autre article utilise déjà cette adresse." : ""; };
+  const slugProblem = (l: Locale) => { const s = (draft.texts[l] ?? text).slug; return !SLUG.test(s) ? "Lettres sans accent, chiffres et tirets seulement." : taken.includes(`${l}/${s}`) ? "Un autre article utilise déjà cette adresse." : ""; };
   const publish = (at: string | null) => {
-    const bad = locales.find((l) => slugProblem(l));
+    const bad = locales.find((l) => !draft.texts[l]!.auto && slugProblem(l));
     if (bad) { setOpen(""); setLocale(bad); return setProblem({ ok: false, code: "missing", message: "Corrigez l'adresse de l'article avant de publier.", fields: { slug: bad } }); }
     act(() => publishArticle({ id: article.id, version: now.current.version, at }), (r) => {
       now.current.version = r.version as number;
       const publishedAt = r.publishedAt as string, later = new Date(publishedAt) > new Date();
-      setDone(status.live.length ? "La version en ligne est à jour." : later ? `Cet article sera publié le ${showTime(publishedAt)}.` : "Article publié.");
-      setStatus({ state: later ? "scheduled" : "published", publishedAt, changed: false, live: locales.map((l) => ({ locale: l, slug: now.current.draft.texts[l]!.slug })) });
+      const coming = r.english === "pending" ? " La version anglaise arrive toute seule, vous pouvez fermer cette page." : "";
+      setDone(`${status.live.length ? "La version en ligne est à jour." : later ? `Cet article sera publié le ${showTime(publishedAt)}.` : "Article publié."}${coming}`);
+      setStatus({ state: later ? "scheduled" : "published", publishedAt, changed: false, live: locales.filter((l) => !draft.texts[l]!.auto || status.live.some((x) => x.locale === l)).map((l) => ({ locale: l, slug: now.current.draft.texts[l]!.slug })) });
+      if (r.english) { if (r.english === "pending") setEnglish({ state: "pending", note: null }); else void receive(); }
     });
   };
+  const ask = () => act(() => translateArticle({ id: article.id, live: online && !status.changed }), () => setEnglish({ state: "pending", note: null }));
   const lacking = (field: string) => problem?.code === "missing" && field in (problem.fields ?? {}) && (field === "cover" || field === "category" || problem.fields![field] === locale);
 
   const retitle = (title: string) => {
@@ -168,9 +201,9 @@ export function ArticleEditor({ article, categories, tags, site, author, start: 
     const follows = !status.live.some((l) => l.locale === locale) && (isDraftSlug(text.slug) || text.slug === slugify(text.title));
     write({ title, ...(follows && slugify(title) ? { slug: slugify(title) } : {}) });
   };
+  const named = (x?: Named) => (x ? (locale === "en" && x.en) || x.name : null);
   const written = docText(text.content), words = countWords(written), letters = countCharacters(written);
   const shown = useDeferredValue(draft).texts[locale] ?? text;
-  const online = status.state === "published" || status.state === "scheduled";
   const other = locale === "fr" ? "en" : "fr";
   const fail = saving.kind === "error" ? saving.fail : undefined;
 
@@ -192,39 +225,46 @@ export function ArticleEditor({ article, categories, tags, site, author, start: 
             {online && status.changed && <button type="button" onClick={() => setOpen("discard")}>Revenir à la version en ligne</button>}
             <button type="button" onClick={() => act(() => duplicateArticle(article.id), (r) => router.push(`/admin/blog/articles/${r.id as string}`))}>Dupliquer</button>
             {online ? <button type="button" onClick={() => setOpen("withdraw")}>Retirer du site</button> : <button type="button" onClick={() => act(() => withdrawArticle({ id: article.id, to: status.state === "archived" ? "draft" : "archived" }))}>{status.state === "archived" ? "Remettre en brouillon" : "Archiver"}</button>}
-            {locales.length > 1 && <button type="button" onClick={() => setOpen("language")}>Supprimer la version {locale === "fr" ? "française" : "anglaise"}</button>}
+            {locales.length > 1 && !absent && !text.auto && !(translator && locale === "en") && <button type="button" onClick={() => setOpen("language")}>Supprimer la version {locale === "fr" ? "française" : "anglaise"}</button>}
             <button type="button" className="danger" onClick={() => setOpen("delete")}>Supprimer</button>
           </Menu>
         </span>
       </div>
-      {found && <div className="notice info mt-2" role="status"><p>Un texte non enregistré du {showTime(new Date(found.at))} a été retrouvé sur cet appareil.</p><div className="mt-3 flex flex-wrap gap-3"><button type="button" className="sbtn" onClick={() => { const f = found; setFound(null); change((d) => ({ ...f.draft, texts: Object.fromEntries(Object.entries(d.texts).map(([l, t]) => [l, f.draft.texts[l as Locale] ?? t])) })); setSeed((n) => n + 1); }}>Le reprendre</button><button type="button" className="sbtn" onClick={() => { shelf.drop(article.id); setFound(null); }}>L&apos;oublier</button></div></div>}
+      {found && <div className="notice info mt-2" role="status"><p>Un texte non enregistré du {showTime(new Date(found.at))} a été retrouvé sur cet appareil.</p><div className="mt-3 flex flex-wrap gap-3"><button type="button" className="sbtn" onClick={() => { const f = found; setFound(null); now.current.hand = !!f.hand; change((d) => ({ ...f.draft, texts: Object.fromEntries(Object.entries(d.texts).map(([l, t]) => [l, (t!.auto && !f.hand ? t : f.draft.texts[l as Locale]) ?? t])) })); setSeed((n) => n + 1); }}>Le reprendre</button><button type="button" className="sbtn" onClick={() => { shelf.drop(article.id); setFound(null); }}>L&apos;oublier</button></div></div>}
       {fail && <div className="notice mt-2" role="alert"><p>{fail.message}{fail.code !== "gone" && " Votre texte est gardé sur cet appareil."}</p><div className="mt-3 flex flex-wrap gap-3">
         {fail.code === "conflict" ? <><button type="button" className="sbtn" onClick={() => { shelf.drop(article.id); now.current.edits = now.current.stored; router.refresh(); }}>Prendre l&apos;autre version</button><button type="button" className="sbtn" onClick={() => { now.current.version = latest.current; void save(true); }}>Garder la mienne</button></>
           : <>{fail.code === "auth" && <a className="sbtn" href="/admin/login" target="_blank" rel="noreferrer">Se reconnecter</a>}{fail.code !== "gone" && <button type="button" className="sbtn" onClick={() => void save()}>Réessayer</button>}</>}
       </div></div>}
       {problem && !open && <p className="notice mt-2" role="alert">{problem.message}</p>}
       {done && <p className="notice good mt-2" role="status">{done}</p>}
+      {english.state === "failed" && <div className="notice mt-2" role="alert"><p>La version anglaise n&apos;a pas été faite. {english.note} Le français n&apos;est pas touché.</p><button type="button" className="sbtn mt-3" disabled={busy} onClick={ask}>Réessayer la traduction</button></div>}
       </div>
 
       <div className="ed" data-view={view}>
-        <div className="min-w-0 ed-write" hidden={view === "read"}>
+        <div className="min-w-0 ed-write" hidden={view === "read" && !absent}>
           <div role="group" aria-label="Langue" className="seg mb-6">
-            {locales.map((l) => <button key={l} type="button" aria-pressed={l === locale} onClick={() => setLocale(l)}>{NAMES[l]}</button>)}
-            {!draft.texts[other] && <button type="button" disabled={busy} onClick={() => act(() => addTranslation({ id: article.id, locale: other }), () => router.replace(`/admin/blog/articles/${article.id}?langue=${other}`, { scroll: false }))}>Ajouter {other === "en" ? "l'anglais" : "le français"}</button>}
+            {(translator && draft.texts.fr ? ["fr", "en"] as const : locales).map((l) => <button key={l} type="button" aria-pressed={l === locale} onClick={() => setLocale(l)}>{NAMES[l]}</button>)}
+            {!draft.texts[other] && !(translator && draft.texts.fr) && <button type="button" disabled={busy} onClick={() => act(() => addTranslation({ id: article.id, locale: other }), () => router.replace(`/admin/blog/articles/${article.id}?langue=${other}`, { scroll: false }))}>Ajouter {other === "en" ? "l'anglais" : "le français"}</button>}
           </div>
-          <div key={locale} lang={locale}>
+          {translator && locale === "en" && <div className="ed-auto" role="status">
+            {english.state === "pending" ? <p><LoaderCircle size={18} aria-hidden />Traduction en cours. Vous pouvez continuer à écrire en français ou fermer cette page.</p>
+              : absent ? <><p>Vous n&apos;avez rien à faire ici : l&apos;anglais s&apos;écrit tout seul à partir du français, au moment de publier.</p><button type="button" className="sbtn" disabled={busy} onClick={ask}>Traduire maintenant</button></>
+                : text.auto ? <><p>Traduction automatique ({translator}). Vous pouvez corriger une phrase : votre correction reste, tant que le paragraphe français ne change pas.</p>{status.changed || !online ? <button type="button" className="sbtn" disabled={busy} onClick={ask}>Traduire à nouveau</button> : null}</>
+                  : <><p>Cette version anglaise est écrite à la main : elle ne suit pas le français.</p><button type="button" className="sbtn" disabled={busy} onClick={ask}>Traduire automatiquement</button></>}
+          </div>}
+          {!absent && <div key={locale} lang={locale} inert={locale === "en" && english.state === "pending"}>
             <Grow className="ed-title" label="Titre" placeholder="Titre de l'article" max={LIMIT.title} value={text.title} invalid={lacking("title")} onChange={retitle} />
             <Grow className="ed-sub" label="Sous-titre" placeholder="Sous-titre, facultatif" max={LIMIT.subtitle} value={text.subtitle} onChange={(subtitle) => write({ subtitle })} />
-            <RichEditor key={`${locale}/${seed}`} locale={locale} content={text.content} library={library} invalid={lacking("content")} onChange={(content) => write({ content })} />
+            <RichEditor key={`${locale}/${seed}/${locale === "en" ? seedEn : ""}`} locale={locale} content={text.content} library={library} invalid={lacking("content")} onChange={(content) => write({ content })} />
             <p className="ed-count" role="note">{words.toLocaleString("fr-FR")} {words > 1 ? "mots" : "mot"}, {letters.toLocaleString("fr-FR")} {letters > 1 ? "caractères" : "caractère"}, {readingTime(words)} min de lecture</p>
-          </div>
+          </div>}
         </div>
 
-        {view !== "write" && <section className="ed-preview" aria-label="Aperçu">
-          <ArticleView locale={locale} title={shown.title} subtitle={shown.subtitle} author={author} date={status.publishedAt ?? article.updatedAt} category={categories.find((c) => c.id === draft.categoryId)?.name ?? null} tags={draft.tagIds.flatMap((id) => tags.find((t) => t.id === id)?.name ?? [])} minutes={readingTime(words)} cover={draft.cover} doc={shown.content} media={media} />
+        {view !== "write" && !absent && <section className="ed-preview" aria-label="Aperçu">
+          <ArticleView locale={locale} title={shown.title} subtitle={shown.subtitle} author={author} date={status.publishedAt ?? article.updatedAt} category={named(categories.find((c) => c.id === draft.categoryId))} tags={draft.tagIds.flatMap((id) => named(tags.find((t) => t.id === id)) ?? [])} minutes={readingTime(words)} cover={draft.cover} doc={shown.content} media={media} />
         </section>}
 
-        <aside className="ed-side" aria-label="Réglages de l'article" hidden={view !== "write"}>
+        <aside className="ed-side" aria-label="Réglages de l'article" hidden={view !== "write" || absent}>
           <section data-invalid={lacking("cover") || undefined}><h2>Couverture</h2>
             {draft.cover ? <>
               <img src={draft.cover.thumb} alt={draft.cover.alt} className="mt-3 aspect-video w-full rounded object-cover" />
@@ -253,6 +293,7 @@ export function ArticleEditor({ article, categories, tags, site, author, start: 
         const n = now.current;
         if (n.edits !== n.stored && !(await save())) { setOpen(""); return; }
         library.add(...pictures);
+        if (locale === "en") n.hand = true;
         change((d) => ({ ...d, texts: { ...d.texts, [locale]: { ...d.texts[locale]!, ...old } } }));
         setSeed((x) => x + 1); setOpen(""); setView("write");
         if (await save(true)) setDone("Cette version est de retour dans le brouillon.");

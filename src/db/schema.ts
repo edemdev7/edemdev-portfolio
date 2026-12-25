@@ -111,6 +111,8 @@ export const media = pgTable("media", {
   /** Smaller copies made on import. */
   sizes: jsonb("sizes").$type<{ width: number; key: string; bytes: number }[]>().notNull().default([]),
   alt: text("alt").notNull().default(""),
+  /** Written by the automatic translation. Emptied when `alt` changes. */
+  altEn: text("alt_en").notNull().default(""),
   originalName: text("original_name").notNull().default(""),
   sha256: text("sha256").notNull(),
   createdAt: now("created_at"),
@@ -124,6 +126,10 @@ export const article = pgTable("article", {
   coverId: uuid("cover_id").references(() => media.id, { onDelete: "set null" }),
   /** In the future: scheduled. */
   publishedAt: time("published_at"),
+  /** The automatic English version: null when nothing is expected. */
+  translation: text("translation").$type<"pending" | "failed">(),
+  translationNote: text("translation_note"),
+  translationAt: time("translation_at"),
   /** Grows with each save, so two open tabs cannot silently overwrite each other. */
   version: integer("version").notNull().default(1),
   createdAt: now("created_at"),
@@ -142,8 +148,23 @@ export const articleTranslation = pgTable("article_translation", {
   content: jsonb("content").$type<Doc>().notNull().default({ type: "doc", content: [] }),
   words: integer("words").notNull().default(0),
   readingTime: smallint("reading_time").notNull().default(1),
+  /** Made by the automatic translation: it follows the French text. */
+  auto: boolean("auto").notNull().default(false),
+  /** The French pieces it was made from, in order (see lib/translate/pieces.ts). */
+  source: text("source").array().notNull().default(sql`'{}'::text[]`),
   updatedAt: now("updated_at"),
 }, (t) => [primaryKey({ columns: [t.articleId, t.locale] }), uniqueIndex("article_translation_slug_idx").on(t.locale, t.slug)]);
+
+/**
+ * Every sentence already translated, found again by the fingerprint of its French original. Only what changed is sent to the
+ * translation service, and a correction made by hand is used as long as its French paragraph stays the same.
+ */
+export const translationMemory = pgTable("translation_memory", {
+  hash: text("hash").primaryKey(),
+  target: jsonb("target").$type<string | unknown[]>().notNull(),
+  byHand: boolean("by_hand").notNull().default(false),
+  usedAt: now("used_at"),
+});
 
 export const articleTag = pgTable("article_tag", {
   articleId: uuid("article_id").notNull().references(() => article.id, { onDelete: "cascade" }),

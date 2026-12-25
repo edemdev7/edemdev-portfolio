@@ -9,6 +9,7 @@ import { ui } from "@/i18n/translations";
 import { formatMonth } from "@/lib/dates";
 import { pageMetadata } from "@/lib/seo";
 
+export const dynamicParams = false;
 type Props = { params: Promise<{ locale: Locale }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;

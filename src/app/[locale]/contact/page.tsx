@@ -7,6 +7,7 @@ import type { Locale } from "@/i18n/config";
 import { ui } from "@/i18n/translations";
 import { pageMetadata } from "@/lib/seo";
 
+export const dynamicParams = false;
 type Props = { params: Promise<{ locale: Locale }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;

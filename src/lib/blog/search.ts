@@ -16,5 +16,7 @@ export function searchVector(locale: "fr" | "en", text: string, weight: "A" | "B
 /** The matching question, for the public search. */
 export function searchQuery(locale: "fr" | "en", text: string): SQL {
   const config = CONFIG[locale], words = clean(text).slice(0, 200);
-  return sql`(unaccent(websearch_to_tsquery(${config}::regconfig, ${words})::text)::tsquery || websearch_to_tsquery(${config}::regconfig, unaccent(${words})))`;
+  // While a word is being typed, its beginning is enough.
+  const last = words.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().match(/[a-z0-9]+/g)?.map((w) => `${w}:*`).join(" & ") ?? "";
+  return sql`(unaccent(websearch_to_tsquery(${config}::regconfig, ${words})::text)::tsquery || websearch_to_tsquery(${config}::regconfig, unaccent(${words})) || to_tsquery('simple', ${last}))`;
 }

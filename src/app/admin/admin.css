@@ -185,7 +185,8 @@ main { background: none; overflow: visible; }
   .ed[data-view="both"] .ed-preview { position: sticky; top: 5.5rem; max-height: calc(100dvh - 7rem); overflow-y: auto; }
 }
 .ed [hidden] { display: none; }
-.ed-preview { min-width: 0; border-radius: 6px; background: #160b34; overflow: hidden; }
+.ed-preview { min-width: 0; border-radius: 6px; overflow: hidden; --ground: #0f0828; background: var(--ground); }
+.ed-preview .mission-head > img { height: min(56cqi, 560px); }
 
 .tools { position: sticky; top: 4rem; z-index: 15; margin: 1.5rem 0 1.25rem -.4rem; background: var(--ground); box-shadow: 0 1px var(--color-line), 0 -1rem var(--ground); }
 .tools-in { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem; padding-bottom: .35rem; }
@@ -263,3 +264,9 @@ main { background: none; overflow: visible; }
 .hist li button[aria-pressed="true"] { background: #3a2a74; }
 .hist-view { margin-top: 1.25rem; padding: 1.25rem; border-radius: 6px; background: var(--ground); }
 @media (min-width: 800px) { .hist { grid-template-columns: 15rem minmax(0, 1fr); } .hist ul { max-height: 62dvh; } .hist-view { max-height: 52dvh; overflow-y: auto; } }
+
+.ed-auto { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem 1.5rem; margin-bottom: 1.75rem; padding: .9rem 1.1rem; border-radius: 6px; background: var(--panel); }
+.ed-auto p { flex: 1 1 22rem; }
+.ed-auto p svg { display: inline; vertical-align: -3px; margin-right: .5rem; }
+@media (prefers-reduced-motion: no-preference) { .ed-auto p svg { animation: spin 1s linear infinite; } }
+.ed-write [inert] { opacity: .5; }

@@ -14,10 +14,11 @@ export type Kind = "horizon" | "road" | "dawn" | "slide" | "open" | "back";
 let current: Kind | null = null;
 export const setPassage = (kind: Kind | null) => { current = kind; };
 
-const isMission = (path: string) => /^\/[a-z]{2}\/projects\/[^/]+$/.test(path);
+/** Missions and articles both open from their picture. */
+const isMission = (path: string) => /^\/[a-z]{2}\/projects\/[^/]+$/.test(path), isArticle = (path: string) => /^\/[a-z]{2}\/blog\/[^/]+$/.test(path);
 export function kindOf(from: string, to: string, framed: boolean): Kind {
-  if (framed && isMission(to)) return "open";
-  if (isMission(from) && isMission(to)) return "slide";
+  if (framed && (isMission(to) || isArticle(to))) return "open";
+  if ((isMission(from) && isMission(to)) || (isArticle(from) && isArticle(to))) return "slide";
   const id = sectionOf(to).id;
   return id === "experience" ? "road" : id === "contact" ? "dawn" : "horizon";
 }

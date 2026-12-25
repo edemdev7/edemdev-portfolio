@@ -37,8 +37,8 @@ Les images sont dans `public/character/rig`, leurs positions et le relief dans `
 | Par défaut | La caméra traverse l'horizon, la page suivante est déjà derrière |
 | Vers Story mode | Déplacement latéral le long de la route, lampadaires au premier plan |
 | Vers Contact | Vague de couleurs de l'aube, depuis le soleil |
-| Carte → mission | L'affiche cliquée grandit jusqu'à devenir l'en-tête |
-| Mission → mission | Glissement latéral, l'affiche suivante arrive en premier |
+| Carte → mission ou article | L'affiche cliquée grandit jusqu'à devenir l'en-tête |
+| Mission → mission, article → article | Glissement latéral, l'affiche suivante arrive en premier |
 | Bouton retour | Arrivée seule, en marche arrière |
 
 - Choisir le mouvement d'un trajet : `kindOf` dans `passage.ts`.

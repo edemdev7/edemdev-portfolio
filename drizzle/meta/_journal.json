@@ -15,6 +15,13 @@
       "when": 1798191308501,
       "tag": "0001_blog",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798207132341,
+      "tag": "0002_translation",
+      "breakpoints": true
     }
   ]
 }

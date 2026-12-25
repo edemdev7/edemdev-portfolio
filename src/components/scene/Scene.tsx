@@ -56,6 +56,16 @@ export function PageScene({ s }: { s: Section }) {
           <Layer src="palms-right" className="side-r" z={92} sway={0.3} style={{ right: "-70px", bottom: 0, height: "104%" }} />
         </div>
       );
+    case "blog":
+      return (
+        <div className="scene" data-id={s.id} aria-hidden>
+          <Backdrop s={s} night />
+          <Layer src="glints-cool" className="fill" style={{ ...full, left: "-26%", opacity: 0.45 }} />
+          <Layer src="stilts" className="fill" z={430} style={{ top: "50%", height: "34%" }} />
+          <div className="mast" data-z={250}><img src="/scenes/antenna.svg" alt="" decoding="async" /><span className="signal">{[0, 1, 2].map((i) => <i key={i} style={{ "--i": i } as React.CSSProperties} />)}</span></div>
+          <Layer src="palms-left" className="side-l" z={84} sway={0.34} style={{ left: "-170px", bottom: 0, height: "92%" }} />
+        </div>
+      );
     case "resume":
       return (
         <div className="scene" data-id={s.id} aria-hidden>

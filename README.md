@@ -29,6 +29,7 @@ npm run dev            # http://localhost:3000
 | `CONTACT_TO_EMAIL` | Adresse qui reçoit les messages |
 | `CONTACT_FROM_EMAIL` | Expéditeur, sur un domaine vérifié dans Resend |
 | `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | Blog Studio, voir [docs/BLOG.md](docs/BLOG.md) |
+| `GEMINI_API_KEY` | Version anglaise automatique des articles, voir le même guide |
 | `BLOB_READ_WRITE_TOKEN` | Images du blog depuis votre ordinateur, voir le même guide |
 
 Les variables `NEXT_PUBLIC_…` sont lues à la compilation : relancez un build après les avoir changées.

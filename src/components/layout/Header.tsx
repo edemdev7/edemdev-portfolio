@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { TLink } from "@/components/motion/TLink";
 import { cvFor } from "@/data/cv";
-import { menu, sectionOf } from "@/data/sections";
+import { menu, section, sectionOf } from "@/data/sections";
 import type { Locale } from "@/i18n/config";
 import { ui } from "@/i18n/translations";
 import { LocaleSwitch } from "./LocaleSwitch";
@@ -67,7 +67,7 @@ export function Header({ locale }: { locale: Locale }) {
             <Menu size={22} aria-hidden /><span className="mid text-[1.05rem]">{d.menu}</span>
           </button>
           <a href={cv.file} download aria-label={d.downloadCv} className="flex min-h-12 items-center gap-2 rounded px-4"><Download size={20} aria-hidden />{d.cvShort}</a>
-          <TLink href={`/${locale}/contact`} aria-label={menu[5]!.plain[locale]} className="grid min-h-12 w-13 place-items-center rounded"><Mail size={21} aria-hidden /></TLink>
+          <TLink href={`/${locale}/contact`} aria-label={section("contact").plain[locale]} className="grid min-h-12 w-13 place-items-center rounded"><Mail size={21} aria-hidden /></TLink>
         </div>
       </div>
 

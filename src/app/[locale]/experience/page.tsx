@@ -17,6 +17,7 @@ import { axis } from "@/lib/skills";
 
 const stops = experiences.map((e) => ({ id: e.id, sign: e.start.slice(0, 4) }));
 
+export const dynamicParams = false;
 type Props = { params: Promise<{ locale: Locale }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;

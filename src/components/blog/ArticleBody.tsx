@@ -10,6 +10,16 @@ type Tree = { type: string; value?: string; properties?: { className?: string[] 
 const colored = (n: Tree, key: number): ReactNode => (n.type === "text" ? n.value : <span key={key} className={n.properties?.className?.join(" ")}>{n.children?.map(colored)}</span>);
 
 type Attrs = { textAlign?: string; level?: number; start?: number; language?: Language; media?: string; alt?: string; caption?: string; width?: keyof typeof SHARE; align?: string; provider?: Provider; video?: string };
+const words = (n: Node): string => n.text ?? n.content?.map(words).join("") ?? "";
+/** One address per title, the same in the text and in the contents list. */
+function anchors() { const seen = new Map<string, number>(); return (n: Node) => { const base = slugify(words(n)) || "section", k = seen.get(base) ?? 0; seen.set(base, k + 1); return k ? `${base}-${k + 1}` : base; }; }
+/** « Titre 1 » and « Titre 2 » of the text, for the contents list. Titles inside a quote or a table stay out of it. */
+export function headingsOf(doc: Doc) {
+  const id = anchors(), out: { id: string; text: string; level: number }[] = [];
+  const walk = (n: Node, top: boolean) => { if (n.type === "heading") { const at = id(n), text = words(n).trim(), level = Number(n.attrs?.level); if (top && text && level <= 2) out.push({ id: at, text, level }); } else n.content?.forEach((c) => walk(c, false)); };
+  (cleanDoc(doc)?.content as Node[] | undefined)?.forEach((n) => walk(n, true));
+  return out;
+}
 const SHARE = { petite: 0.45, moyenne: 0.7, pleine: 1 } as const;
 
 /**
@@ -19,8 +29,7 @@ const SHARE = { petite: 0.45, moyenne: 0.7, pleine: 1 } as const;
 export function ArticleBody({ doc, media, locale }: { doc: Doc; media: BodyMedia[]; locale: "fr" | "en" }) {
   const clean = cleanDoc(doc);
   if (!clean) return null;
-  const ids = new Map<string, number>();
-  const plain = (n: Node): string => n.text ?? n.content?.map(plain).join("") ?? "";
+  const id = anchors();
 
   const mark = (inside: ReactNode, m: Mark): ReactNode => {
     const a = (m.attrs ?? {}) as Record<string, string>;
@@ -47,9 +56,8 @@ export function ArticleBody({ doc, media, locale }: { doc: Doc; media: BodyMedia
       case "paragraph": return <p {...side}>{n.content ? all(n.content) : <br />}</p>;
       case "heading": {
         // The title of the article is the only h1 of the page: « Titre 1 » in the text is an h2, and so on.
-        const Tag = `h${Number(a.level) + 1}` as "h2", base = slugify(plain(n)) || "section", seen = ids.get(base) ?? 0;
-        ids.set(base, seen + 1);
-        return <Tag id={seen ? `${base}-${seen + 1}` : base} data-level={a.level} {...side}>{all(n.content)}</Tag>;
+        const Tag = `h${Number(a.level) + 1}` as "h2";
+        return <Tag id={id(n)} data-level={a.level} {...side}>{all(n.content)}</Tag>;
       }
       case "blockquote": return <blockquote>{all(n.content)}</blockquote>;
       case "bulletList": return <ul>{all(n.content)}</ul>;
@@ -57,7 +65,7 @@ export function ArticleBody({ doc, media, locale }: { doc: Doc; media: BodyMedia
       case "listItem": return <li>{all(n.content)}</li>;
       case "horizontalRule": return <hr />;
       case "codeBlock": {
-        const language = a.language ?? "plaintext", text = plain(n);
+        const language = a.language ?? "plaintext", text = words(n);
         return <div className="art-code">{language !== "plaintext" && <span className="art-lang">{LANGUAGES[language]}</span>}<pre tabIndex={0}><code>{language === "plaintext" ? text : (lowlight.highlight(language, text).children as Tree[]).map(colored)}</code></pre></div>;
       }
       case "image": {

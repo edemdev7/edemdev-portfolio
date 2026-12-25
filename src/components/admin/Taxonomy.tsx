@@ -9,7 +9,7 @@ import { Confirm, Dialog } from "./Dialog";
 type Edit = { kind: "category" | "tag"; id?: string; nameFr: string; nameEn: string; slug?: string };
 const used = (n: number) => (n ? `${n} ${n > 1 ? "articles" : "article"}` : "Aucun article");
 
-export function Taxonomy({ categories, tags }: { categories: CategoryItem[]; tags: TagItem[] }) {
+export function Taxonomy({ categories, tags, translator }: { categories: CategoryItem[]; tags: TagItem[]; translator: boolean }) {
   const [edit, setEdit] = useState<Edit>();
   const [remove, setRemove] = useState<{ kind: "category" | "tag"; id: string; name: string; n: number }>();
   const [error, setError] = useState("");
@@ -33,7 +33,7 @@ export function Taxonomy({ categories, tags }: { categories: CategoryItem[]; tag
         <p className="mt-2 text-soft">Chaque article en a une. Les visiteurs les verront dans cet ordre.</p>
         {!categories.length && <p className="mt-6 text-soft">Aucune catégorie. Il en faut au moins une pour publier.</p>}
         <ul className="terms" data-busy={busy || undefined}>{categories.map((c, i) => (
-          <li key={c.id}><span className="min-w-0"><span className="block font-semibold">{c.nameFr}</span><span className="block text-sm text-soft">{c.nameEn}, {used(c.n).toLowerCase()}</span></span>
+          <li key={c.id}><span className="min-w-0"><span className="block font-semibold">{c.nameFr}</span><span className="block text-sm text-soft">{c.nameEn ? `${c.nameEn}, ${used(c.n).toLowerCase()}` : used(c.n)}</span></span>
             <span className="flex">
               <button type="button" className="icon-btn" disabled={!i} aria-label={`Monter ${c.nameFr}`} onClick={() => move(i, -1)}><ArrowUp size={18} aria-hidden /></button>
               <button type="button" className="icon-btn" disabled={i === categories.length - 1} aria-label={`Descendre ${c.nameFr}`} onClick={() => move(i, 1)}><ArrowDown size={18} aria-hidden /></button>
@@ -53,7 +53,7 @@ export function Taxonomy({ categories, tags }: { categories: CategoryItem[]; tag
       <Dialog open={!!edit} onClose={() => setEdit(undefined)} title={`${edit?.id ? "Modifier" : "Ajouter"} ${edit?.kind === "category" ? "une catégorie" : "un tag"}`}>
         {edit && <form onSubmit={submit} className="grid gap-4">
           <label className="st-field"><span>Nom en français</span><input name="fr" defaultValue={edit.nameFr} required maxLength={60} autoFocus /></label>
-          {(edit.kind === "category" || edit.id) && <label className="st-field"><span>Nom en anglais{edit.kind === "tag" && ", facultatif"}</span><input name="en" defaultValue={edit.nameEn} required={edit.kind === "category"} maxLength={60} /></label>}
+          {(edit.kind === "category" || edit.id) && <label className="st-field"><span>Nom en anglais{(translator || edit.kind === "tag") && ", facultatif"}</span><input name="en" defaultValue={edit.nameEn} required={!translator && edit.kind === "category"} maxLength={60} placeholder={translator ? "se traduit tout seul" : undefined} /></label>}
           {edit.kind === "category" && edit.id && <label className="st-field"><span>Adresse</span><input name="slug" defaultValue={edit.slug} pattern="[a-z0-9]+(-[a-z0-9]+)*" title="Lettres sans accent, chiffres et tirets" required maxLength={90} /></label>}
           {error && <p role="alert" className="notice">{error}</p>}
           <div className="flex justify-end gap-3"><button type="button" className="sbtn" onClick={() => setEdit(undefined)}>Annuler</button><button type="submit" disabled={busy} className="sbtn sbtn-main">Enregistrer</button></div>
