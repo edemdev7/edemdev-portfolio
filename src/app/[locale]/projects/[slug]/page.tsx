@@ -39,7 +39,7 @@ export default async function Mission({ params }: Props) {
           <div className="mission-shade absolute inset-0" aria-hidden />
           <div className="shell absolute inset-x-0 bottom-0 pb-2">
             <p className="mid inline-block rounded bg-night px-4 py-2 text-lg">{d.mission} {missionNumber(slug)}</p>
-            <h1 className="wide mt-4 text-[clamp(2.6rem,1rem+7vw,7rem)] [text-shadow:0_2px_30px_#14072e]">{p.name}</h1>
+            <h1 data-type="swell" className="wide mt-4 text-[clamp(2.6rem,1rem+7vw,7rem)] [text-shadow:0_2px_30px_#14072e]">{p.name}</h1>
           </div>
         </header>
         {p.screenshots.length > 0 && <section className="shell pt-10" aria-label={d.gallery}>
@@ -49,7 +49,7 @@ export default async function Mission({ params }: Props) {
           <div>
             <p className="max-w-[40ch] text-[clamp(1.35rem,2.3vw,1.9rem)] font-medium leading-snug">{p.pitch[locale]}</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              {p.demo && <a href={p.demo} target="_blank" rel="noreferrer" className="btn btn-solid">{d.demo}<ArrowUpRight size={19} aria-hidden /></a>}
+              {p.demo && <a href={p.demo} target="_blank" rel="noreferrer" data-type="magnet" className="btn btn-solid">{d.demo}<ArrowUpRight size={19} aria-hidden /></a>}
               {p.github && <a href={p.github} target="_blank" rel="noreferrer" className="btn btn-line">{d.github}<ArrowUpRight size={19} aria-hidden /></a>}
             </div>
             <section className="mt-16"><h2>{d.problem}</h2><p data-lines className="mt-4 max-w-[62ch] text-lg">{p.problem[locale]}</p></section>

@@ -223,6 +223,29 @@ html[data-passage] .passage > * { visibility: visible; }
 .passage .poster img { width: 100%; object-fit: cover; }
 .passage .wait { left: 0; right: 0; bottom: 14vh; text-align: center; }
 
+/* ---------- Living type (lib/type.ts, motion/LiveType.tsx) ---------- */
+/* A letter of the name: a drum with its lit face underneath, and the same face again behind for one more turn. */
+.drum { position: relative; transform-style: preserve-3d; backface-visibility: hidden; }
+.drum::before, .drum::after { content: attr(data-c); position: absolute; inset: 0; color: var(--lit); backface-visibility: hidden; transform-origin: 50% 50% calc(var(--half) * -1); transform: rotateX(-90deg); }
+.drum::before { transform: rotateX(-180deg); }
+/* Links: the line draws itself. It never carries information alone, so touch screens lose nothing. */
+.site-header .links a:not([aria-current])::after, .trace::after { content: ""; position: absolute; left: .75rem; right: .75rem; bottom: -2px; height: 3px; background: linear-gradient(90deg, #ff4f94, var(--accent)); transform: scaleX(0); transform-origin: 100% 50%; }
+.trace { position: relative; }
+.trace::after { left: 0; right: 0; bottom: .3rem; height: 2px; }
+.site-header .links a:hover::after, .site-header .links a:focus-visible::after, .trace:hover::after, .trace:focus-visible::after { transform: scaleX(1); transform-origin: 0 50%; }
+@media (prefers-reduced-motion: no-preference) {
+  .site-header .links a { transition: color .3s; }
+  .site-header .links a::after, .trace::after { transition: transform .42s cubic-bezier(.2,.8,.2,1); }
+  .link { transition: color .3s; }
+  @media (hover: hover) {
+    .link:hover { text-decoration-color: transparent; background: linear-gradient(90deg, #ff4f94, currentColor) 0 calc(50% + .72em) / 100% 2px no-repeat; animation: redraw .5s cubic-bezier(.2,.8,.2,1); }
+    /* Inside a line of text, the box stops above the underline: this padding adds no space there. */
+    .link:not([class*="inline-"]):hover { padding-bottom: .3em; background-position: 0 calc(100% - 3px); }
+  }
+  .btn:active { scale: .97; }
+}
+@keyframes redraw { from { background-size: 0 2px; } }
+
 /* ---------- Header ---------- */
 .site-header { position: fixed; inset: 0 0 auto; z-index: 50; height: var(--header); transition: background-color .3s; }
 .site-header[data-solid="true"] { background: color-mix(in srgb, var(--ground) 94%, transparent); box-shadow: 0 1px 0 var(--color-line); }

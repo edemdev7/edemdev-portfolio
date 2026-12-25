@@ -189,13 +189,13 @@ export function HomeStage({ locale }: { locale: Locale }) {
       </div>
 
       <div className="stage-copy shell">
-        <h1 className="name" aria-label="Edem KPOMACHI"><span className="n1">EDEM</span> <span className="n2">KPOMACHI</span></h1>
+        <h1 className="name" data-type="roll" aria-label="Edem KPOMACHI"><span className="n1">EDEM</span> <span className="n2">KPOMACHI</span></h1>
         <div className="stage-sub">
           <p className="mid mt-4 text-[clamp(1.35rem,2.1vw,1.9rem)] text-[#ffcf8f]">{profile.title}</p>
           <p className="mt-2 text-lg" lang="en">{profile.tagline}</p>
         </div>
         <div className="intro-only start-row mt-7 flex-wrap items-center gap-4">
-          <button type="button" onClick={() => { start(); ref.current?.querySelector<HTMLElement>(".game-menu a")?.focus({ preventScroll: true }); }} className="btn btn-solid" lang="en">{d.intro.start}</button>
+          <button type="button" onClick={() => { start(); ref.current?.querySelector<HTMLElement>(".game-menu a")?.focus({ preventScroll: true }); }} data-type="magnet" className="btn btn-solid" lang="en">{d.intro.start}</button>
         </div>
         <nav aria-label={d.nav.menu} className="after-intro game-menu mt-6">
           <ul>

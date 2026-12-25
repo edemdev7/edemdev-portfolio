@@ -20,7 +20,7 @@ export function PageHead({ id, locale, intro }: { id: SectionId; locale: Locale;
       <div className="veil" aria-hidden />
       <header className="shell relative pb-10 pt-40">
         <h1>
-          <span className="wide page-title block" data-widen>{s.game}</span>
+          <span className="wide page-title block" data-widen data-type="swell">{s.game}</span>
           {!same && <span className="mid mt-3 block text-[clamp(1.25rem,2.4vw,2rem)] text-[#ffe3c2]">{s.plain[locale]}</span>}
         </h1>
         {intro && <p className="mt-4 max-w-[56ch] text-lg">{intro}</p>}

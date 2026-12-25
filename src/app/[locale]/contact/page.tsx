@@ -29,9 +29,9 @@ export default async function Contact({ params }: Props) {
     <Page id="contact">
       <PageHead id="contact" locale={locale} intro={d.intro} />
       <section className="shell grid gap-16 pb-[clamp(3.5rem,8vw,7rem)] pt-10 lg:grid-cols-[1.35fr_1fr] lg:gap-24">
-        <div><h2>{d.form}</h2><div className="mt-8"><ContactForm locale={locale} /></div></div>
+        <div><h2 data-type="wave">{d.form}</h2><div className="mt-8"><ContactForm locale={locale} /></div></div>
         <div>
-          <h2>{d.direct}</h2>
+          <h2 data-type="wave">{d.direct}</h2>
           <dl className="mt-8">
             {lines.map((x) => (
               <div key={x.k} className="border-t border-line py-4"><dt className="text-[#cfc6f2]">{x.k}</dt>

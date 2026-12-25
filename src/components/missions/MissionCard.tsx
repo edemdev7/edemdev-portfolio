@@ -23,7 +23,7 @@ export function MissionCard({ c, l, big, late }: { c: CardData; l: Labels; big?:
     px.set((e.clientX - r.left) / r.width - 0.5); py.set((e.clientY - r.top) / r.height - 0.5);
   };
   return (
-    <m.article data-mission className="group">
+    <m.article data-mission data-type-zone className="group">
       <m.div ref={frame} data-frame initial={{ y: 70, rotateX: 22, scale: 1.09 }} whileInView={{ y: 0, rotateX: 0, scale: 1 }} viewport={{ once: true, margin: "0px 0px -60px" }} transition={{ type: "spring", stiffness: 120, damping: 17, delay: late ? 0.16 : 0 }} style={{ transformPerspective: 1200, transformOrigin: "50% 100%" }}>
       <m.div onPointerMove={move} onPointerLeave={() => { px.set(0); py.set(0); }} style={{ rotateX: rx, rotateY: ry, transformPerspective: 1100 }} className="relative overflow-hidden rounded">
         <TLink href={c.href} poster={c.poster} tabIndex={-1} aria-hidden className="block">
@@ -35,7 +35,7 @@ export function MissionCard({ c, l, big, late }: { c: CardData; l: Labels; big?:
       </m.div>
       </m.div>
       <div className="mt-6">
-        <h2 className="wide !text-[clamp(1.9rem,3.4vw,3.2rem)]">{c.name}</h2>
+        <h2 data-type="wave" className="wide !text-[clamp(1.9rem,3.4vw,3.2rem)]">{c.name}</h2>
         <p className="mt-3 max-w-[48ch] text-lg">{c.pitch}</p>
         <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
           <dt className="text-soft">{l.status}</dt><dd>{c.status}</dd>
@@ -43,7 +43,7 @@ export function MissionCard({ c, l, big, late }: { c: CardData; l: Labels; big?:
           <dt className="text-soft">{l.difficulty}</dt><dd><Stars value={c.stars} label={l.stars} /></dd>
           {c.stack && <><dt className="text-soft">{l.stack}</dt><dd>{c.stack}</dd></>}
         </dl>
-        <TLink href={c.href} poster={c.poster} className="btn btn-solid mt-6" aria-label={`${l.play}: ${c.name}`}><Play size={18} fill="currentColor" aria-hidden />{l.play}</TLink>
+        <TLink href={c.href} poster={c.poster} data-type="magnet" className="btn btn-solid mt-6" aria-label={`${l.play}: ${c.name}`}><Play size={18} fill="currentColor" aria-hidden />{l.play}</TLink>
       </div>
     </m.article>
   );

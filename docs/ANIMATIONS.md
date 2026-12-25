@@ -70,6 +70,24 @@ Scènes à part :
 - **Skills** : les fenêtres sont dans `city-lights-0` à `3`. Changer de catégorie envoie `TURN` à la caméra (`src/lib/turn.ts`).
 - **Save game, Contact, portrait, message envoyé** : animations CSS, dans « Scroll films » de `globals.css`.
 
+## Les textes au survol (`src/lib/type.ts`, `src/components/motion/LiveType.tsx`)
+
+Un attribut suffit pour donner vie à un texte ou à un bouton :
+
+| Attribut | Effet | Où |
+| --- | --- | --- |
+| `data-type="roll"` | Chaque lettre roule vers sa face colorée | EDEM KPOMACHI |
+| `data-type="glitch"` | Les lettres se brouillent, puis reviennent | EDEMDEV |
+| `data-type="swell"` | Les lettres s'étirent autour de la souris | Titres de page |
+| `data-type="wave"` | Une vague de couleur traverse le texte | Titres de section, noms des missions |
+| `data-type="magnet"` | L'élément suit légèrement la souris | Boutons importants |
+
+- `data-type-zone` sur un parent : survoler tout le bloc déclenche l'effet du texte qu'il contient.
+- Réserver ces attributs à un élément qui ne contient que du texte simple, et sans `data-lines` ni `data-wipe`.
+- Couleurs du nom : `DUSK`, dans `type.ts`. Vitesses : `duration` et `stagger` de chaque effet.
+- Le soulignement des liens est en CSS : `.trace`, `.link` et la navigation, dans « Living type » de `globals.css`.
+- Sur écran tactile, un appui joue l'effet une fois. Avec le mouvement réduit, rien ne se déclenche.
+
 ## Économies
 
 - Tout s'arrête quand le décor sort de l'écran ou que l'onglet est inactif.

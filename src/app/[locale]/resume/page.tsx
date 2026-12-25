@@ -38,7 +38,7 @@ export default async function Resume({ params }: Props) {
                   </div>
                 </div>
                 <div className="mt-6 flex flex-wrap gap-3">
-                  <a href={c.file} download className="btn btn-solid"><Download size={19} aria-hidden />{d.download}</a>
+                  <a href={c.file} download data-type="magnet" className="btn btn-solid"><Download size={19} aria-hidden />{d.download}</a>
                   <a href={c.file} target="_blank" rel="noreferrer" className="btn btn-line"><ExternalLink size={18} aria-hidden />{d.open}</a>
                 </div>
               </li>

@@ -35,7 +35,7 @@ export function Header({ locale }: { locale: Locale }) {
     <>
       <header className="site-header" data-solid={scrolled} data-quiet={current.id === "home" && !past} style={theme}>
         <div className="shell flex h-full items-center justify-between gap-4">
-          <TLink href={`/${locale}`} aria-label={d.home} className="wide text-[1.15rem]">EDEMDEV</TLink>
+          <TLink href={`/${locale}`} aria-label={d.home} data-type="glitch" className="wide text-[1.15rem]">EDEMDEV</TLink>
           <nav aria-label={d.label} className="links hidden nav:block">
             <ul className="flex items-stretch gap-1">
               {menu.map((s) => {

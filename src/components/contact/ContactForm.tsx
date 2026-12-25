@@ -80,7 +80,7 @@ export function ContactForm({ locale }: { locale: Locale }) {
           </m.div>
         )}
       </AnimatePresence>
-      <button type="submit" className="btn btn-solid justify-self-start" aria-disabled={state === "sending"}>
+      <button type="submit" data-type="magnet" className="btn btn-solid justify-self-start" aria-disabled={state === "sending"}>
         {state === "sending" ? <><LoaderCircle size={19} className="animate-spin" aria-hidden />{d.sending}</> : <><Send size={18} aria-hidden />{d.send}</>}
       </button>
     </form>

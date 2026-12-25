@@ -75,7 +75,7 @@ export default async function Experience({ params }: Props) {
               </li>
             ))}
           </ol>
-          <a href={cvFor(locale).file} download className="btn mt-6 bg-night text-ink hover:bg-plum">{ui(locale).nav.downloadCv}</a>
+          <a href={cvFor(locale).file} download data-type="magnet" className="btn mt-6 bg-night text-ink hover:bg-plum">{ui(locale).nav.downloadCv}</a>
         </div>
       </section>
     </Page>

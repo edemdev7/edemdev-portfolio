@@ -7,6 +7,7 @@ import { sectionOf, skyGradient } from "@/data/sections";
 import { afterIntro } from "@/lib/idle";
 import { kindOf, PUSH, setPassage, type Kind } from "@/lib/passage";
 import { Cursor } from "./Cursor";
+import { LiveType } from "./LiveType";
 import { Passage } from "./Passage";
 import { SmoothScroll } from "./SmoothScroll";
 
@@ -208,6 +209,7 @@ export function Providers({ header, children }: { header: ReactNode; children: R
           {header}
           <div ref={page} className="page">{children}</div>
           <Cursor />
+          <LiveType />
           <div ref={set} className="passage" aria-hidden><Passage /></div>
         </Go.Provider>
       </MotionConfig>
