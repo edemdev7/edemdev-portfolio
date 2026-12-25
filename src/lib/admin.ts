@@ -7,7 +7,8 @@ import { auth, studioReady } from "./auth";
 /** The signed-in administrator, checked against the database, or null. */
 export const getAdmin = cache(async () => {
   if (!studioReady()) return null;
-  const found = await auth().api.getSession({ headers: await headers() });
+  // Only reads. Changing a cookie during an action would reload the page around an article being written: TopBar renews the session.
+  const found = await auth().api.getSession({ headers: await headers(), query: { disableRefresh: true } });
   return found?.user.role === "admin" ? found : null;
 });
 

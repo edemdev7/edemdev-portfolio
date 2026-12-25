@@ -14,6 +14,7 @@ const localAddresses = Object.values(networkInterfaces())
 const config: NextConfig = {
   poweredByHeader: false,
   allowedDevOrigins: localAddresses,
+  experimental: { serverActions: { bodySizeLimit: "4mb" } }, // long articles, in two languages
   images: { formats: ["image/avif", "image/webp"], qualities: [75, 82] },
   async headers() {
     return [

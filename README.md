@@ -29,6 +29,7 @@ npm run dev            # http://localhost:3000
 | `CONTACT_TO_EMAIL` | Adresse qui reçoit les messages |
 | `CONTACT_FROM_EMAIL` | Expéditeur, sur un domaine vérifié dans Resend |
 | `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | Blog Studio, voir [docs/BLOG.md](docs/BLOG.md) |
+| `BLOB_READ_WRITE_TOKEN` | Images du blog depuis votre ordinateur, voir le même guide |
 
 Les variables `NEXT_PUBLIC_…` sont lues à la compilation : relancez un build après les avoir changées.
 
@@ -55,7 +56,7 @@ Tout est dans `src/data`. Les guides détaillés :
 - [Projets, expériences, compétences, CV et traductions](docs/CONTENU.md)
 - [Images et personnage](docs/IMAGES.md)
 - [Animations et caméra](docs/ANIMATIONS.md)
-- [Blog Studio, base de données et connexion](docs/BLOG.md)
+- [Blog Studio : connexion, articles et images](docs/BLOG.md)
 
 ## Organisation
 

@@ -10,6 +10,8 @@ import { defaultLocale, isLocale, type Locale } from "@/i18n/config";
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    // A page left open whose session ended: the action answers by itself, and the text being written stays on screen.
+    if (req.headers.has("next-action")) return NextResponse.next();
     if (pathname === "/admin/login" || getSessionCookie(req, { cookiePrefix: "edemdev" })) return NextResponse.next();
     const url = new URL("/admin/login", req.url);
     if (pathname !== "/admin") url.searchParams.set("next", pathname);

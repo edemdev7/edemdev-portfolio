@@ -72,7 +72,6 @@ function Activate({ email }: { email: string }) {
         <ol className="mt-8 grid max-w-3xl gap-10">
           <li><h2>1. Scannez ce code</h2>
             <p className="mt-2 text-soft">Avec Google Authenticator, Microsoft Authenticator ou une application équivalente.</p>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={setup.image} width={232} height={232} alt="Code QR à scanner avec l'application d'authentification" className="mt-4 rounded" />
             <p className="mt-3 text-soft">Sans appareil photo, saisissez cette clé : <span className="font-semibold break-all text-ink select-all" data-key>{setup.key}</span></p></li>
           <li><h2>2. Gardez ces codes de secours</h2>

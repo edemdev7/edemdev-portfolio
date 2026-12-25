@@ -1,7 +1,6 @@
 import { networkInterfaces } from "node:os";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import { db, hasDb, schema } from "@/db";
 import { site } from "@/config/site";
@@ -38,7 +37,7 @@ const create = () => betterAuth({
   },
   advanced: { cookiePrefix: COOKIE_PREFIX, ipAddress: { ipAddressHeaders: ["x-forwarded-for"] } },
   telemetry: { enabled: false },
-  plugins: [twoFactor({ issuer: "EDEMDEV Studio" }), nextCookies()],
+  plugins: [twoFactor({ issuer: "EDEMDEV Studio" })],
 });
 
 let instance: ReturnType<typeof create> | undefined;

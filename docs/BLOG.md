@@ -1,6 +1,6 @@
 # Blog Studio
 
-L'espace privé du blog, à l'adresse `/admin`. Ce guide couvre le lot 1 : la base de données et la connexion.
+L'espace privé du blog, à l'adresse `/admin`. Ce guide couvre les lots 1 et 2 : la base de données, la connexion, les articles et les images.
 
 ## Mise en route
 
@@ -34,6 +34,41 @@ npm run dev
 
 Ouvrez http://localhost:3000/admin et connectez-vous. La double vérification s'active à la première connexion.
 
+### 4. Relier les images
+
+1. Dans Vercel, onglet **Storage**, créez un stockage **Blob**.
+2. Choisissez l'accès **Public** et une région en Europe. Ces deux choix sont définitifs : un stockage privé ne pourrait pas afficher les images aux visiteurs.
+3. Reliez-le au projet (onglet **Projects** du stockage, puis **Connect to Project**). Vercel ajoute `BLOB_STORE_ID`. Déployez à nouveau.
+4. Pour importer aussi depuis votre ordinateur, cochez **Add a read-write token env var to this connection**, puis copiez `BLOB_READ_WRITE_TOKEN` dans `.env.local`. Évitez `vercel env pull` : la commande remplace le fichier `.env.local`.
+
+Limites du plan gratuit : 1 Go d'images et 2 000 envois par mois. Une image compte jusqu'à quatre envois, un par taille. Vercel prévient par email avant la limite ; au-delà, le stockage est coupé pendant 30 jours.
+
+### 5. Une base séparée pour les essais (conseillé)
+
+Avec le même `DATABASE_URL` partout, un article publié depuis votre ordinateur est publié sur le vrai site. Pour essayer sans risque :
+
+1. Ouvrez la base dans Neon, puis **Branches** et **New branch**. Nommez-la `essais`, gardez les données du parent, et désactivez **Auto-delete**.
+2. Cliquez sur **Connect**, choisissez la branche `essais` et copiez l'adresse dans `DATABASE_URL` de `.env.local`. Mettez l'adresse directe, sans `-pooler`, dans `DATABASE_URL_UNPOOLED`.
+3. Lancez `npm run db:migrate`.
+
+Votre compte est copié avec la branche : même mot de passe, même double vérification.
+
+| Sur votre ordinateur | Articles | Images |
+| --- | --- | --- |
+| Branche `essais`, sans jeton Blob | Séparés du site | Séparées du site |
+| Base du site, avec jeton Blob | Ceux du site | Celles du site |
+| Base du site, sans jeton Blob | Ceux du site | À éviter : elles manqueraient en ligne |
+
+## Écrire
+
+- **Enregistrement.** Chaque modification est enregistrée après une seconde de pause. Sans connexion, le texte reste sur l'appareil et repart au retour du réseau.
+- **Brouillon et version en ligne.** Modifier un article publié ne change rien sur le site avant **Mettre à jour**. **Revenir à la version en ligne** annule les modifications.
+- **Deux onglets.** Le second est prévenu et choisit quelle version garder. L'autre va dans l'historique.
+- **Programmation.** L'heure est celle du Bénin, où que soit le serveur.
+- **Adresse.** Elle suit le titre jusqu'à la première publication. Après un changement, l'ancienne est conservée pour rediriger les visiteurs.
+- **Pour publier**, il faut un titre, une description, un contenu, une couverture et une catégorie. L'anglais est facultatif.
+- **Images.** JPEG, PNG, WebP, AVIF ou GIF. Les grandes photos sont réduites avant l'envoi. Chaque image est redessinée en WebP, sans lieu de prise de vue ni autre donnée cachée. Une image utilisée ne peut pas être supprimée.
+
 ## Commandes
 
 | Commande | Rôle |
@@ -52,12 +87,17 @@ Sur Vercel, chaque mise en production applique d'abord les migrations. Si une mi
 - **Vérification côté serveur.** Chaque page, action ou route du studio commence par `requireAdmin()` (`src/lib/admin.ts`). Le contrôle fait par `src/proxy.ts` évite seulement un chargement inutile : il ne protège rien à lui seul.
 - **Double vérification obligatoire.** Rien ne s'ouvre avant son activation.
 - **Essais limités** : 8 mots de passe par quart d'heure, 10 codes par tranche de 5 minutes.
+- **Actions** (`src/lib/blog/actions.ts`) : session, puis données, puis travail. Un contenu qui comporte un élément inconnu est refusé.
 - **En base** : mot de passe haché, clé et codes de secours chiffrés.
 
 ## Données
 
 `src/db/schema.ts` décrit toutes les tables. Les brouillons (`article`, `article_translation`) et la version en ligne (`article_live`) sont séparés : le site public ne lira que la seconde.
 
+Les articles désignent une image par son identifiant, jamais par une adresse. `src/lib/media/storage.ts` est le seul fichier qui connaît Vercel Blob.
+
 ## Plus tard, sur un VPS
 
-Rien n'est propre à Vercel : c'est un PostgreSQL standard. Il faudra exporter la base avec `pg_dump`, l'importer, puis changer `DATABASE_URL` et `BETTER_AUTH_URL` en gardant le même `BETTER_AUTH_SECRET`. Le serveur web placé devant le site devra remplacer l'en-tête `X-Forwarded-For` envoyé par le visiteur, sinon la limite d'essais pourrait être contournée. Caddy le fait par défaut.
+Pour les images : copier les fichiers du stockage dans un dossier en gardant leurs chemins (`blog/…`), puis définir `STORAGE_DRIVER=local` et `MEDIA_DIR`. Aucun article n'est à modifier.
+
+Pour la base : c'est un PostgreSQL standard. Il faudra exporter la base avec `pg_dump`, l'importer, puis changer `DATABASE_URL` et `BETTER_AUTH_URL` en gardant le même `BETTER_AUTH_SECRET`. Le serveur web placé devant le site devra remplacer l'en-tête `X-Forwarded-For` envoyé par le visiteur, sinon la limite d'essais pourrait être contournée. Caddy le fait par défaut.
