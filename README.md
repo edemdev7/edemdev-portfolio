@@ -5,7 +5,7 @@ Next.js (App Router), TypeScript strict, Tailwind CSS, GSAP, Framer Motion, Leni
 
 ## Démarrer
 
-Il faut Node.js 20.9 ou plus récent.
+Il faut Node.js 20.12 ou plus récent.
 
 ```bash
 npm install
@@ -28,6 +28,7 @@ npm run dev            # http://localhost:3000
 | `RESEND_API_KEY` | Clé API Resend, pour le formulaire |
 | `CONTACT_TO_EMAIL` | Adresse qui reçoit les messages |
 | `CONTACT_FROM_EMAIL` | Expéditeur, sur un domaine vérifié dans Resend |
+| `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | Blog Studio, voir [docs/BLOG.md](docs/BLOG.md) |
 
 Les variables `NEXT_PUBLIC_…` sont lues à la compilation : relancez un build après les avoir changées.
 
@@ -54,19 +55,23 @@ Tout est dans `src/data`. Les guides détaillés :
 - [Projets, expériences, compétences, CV et traductions](docs/CONTENU.md)
 - [Images et personnage](docs/IMAGES.md)
 - [Animations et caméra](docs/ANIMATIONS.md)
+- [Blog Studio, base de données et connexion](docs/BLOG.md)
 
 ## Organisation
 
 ```
 src/
   app/[locale]/      les pages (fr et en), 404 et erreur
-  app/api/contact/   envoi du formulaire
+  app/admin/         Blog Studio, l'espace privé
+  app/api/           formulaire de contact et connexion
   components/        interface, classée par rubrique
+  db/                schéma et accès à la base
   config/site.ts     nom, adresse, affichage des informations à confirmer
   data/              profil, expériences, formation, compétences, projets, liens, CV, rubriques
   i18n/              langues et textes d'interface
   lib/               dates, niveaux de compétence, SEO, validation, ambiance sonore
   proxy.ts           ajoute /fr ou /en aux adresses sans langue
+drizzle/             migrations de la base
 public/              personnage, décors, affiches des missions, CV
 ```
 

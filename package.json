@@ -7,24 +7,45 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "placeholders": "node scripts/list-placeholders.mjs"
+    "placeholders": "node scripts/list-placeholders.mjs",
+    "vercel-build": "tsx scripts/db-migrate.ts --on-deploy && next build",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx scripts/db-migrate.ts",
+    "admin:create": "tsx scripts/admin.ts create",
+    "admin:password": "tsx scripts/admin.ts password",
+    "admin:reset-2fa": "tsx scripts/admin.ts reset-2fa"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
+    "better-auth": "^1.7.32",
+    "drizzle-orm": "^0.45.4",
     "framer-motion": "^15.0.3",
     "gsap": "^3.15.1",
     "lenis": "^1.3.32",
     "lucide-react": "^1.96.0",
     "next": "^16.5.3",
+    "pg": "^8.23.1",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "drizzle-kit": "^0.31.11",
     "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
     "typescript": "^7.1.2"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.28.0"
+    }
   }
 }
