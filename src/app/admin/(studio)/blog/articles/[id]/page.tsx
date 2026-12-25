@@ -8,10 +8,10 @@ import { site } from "@/config/site";
 export const metadata: Metadata = { title: "Écrire" };
 
 export default async function Write({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ langue?: string | string[] }> }) {
-  await requireAdmin();
+  const { user } = await requireAdmin();
   const { id } = await params;
   const [article, categories, tags, { langue }] = await Promise.all([getArticle(id), listCategories(), listTags(), searchParams]);
   if (!article) notFound();
   // A newer version, or another language, starts the editor again from the database.
-  return <ArticleEditor key={`${article.id}/${article.version}`} article={article} site={site.url} start={langue === "en" ? "en" : "fr"} categories={categories.map((c) => ({ id: c.id, name: c.nameFr }))} tags={tags.map((t) => ({ id: t.id, name: t.nameFr }))} />;
+  return <ArticleEditor key={`${article.id}/${article.version}`} article={article} site={site.url} author={user.name} start={langue === "en" ? "en" : "fr"} categories={categories.map((c) => ({ id: c.id, name: c.nameFr }))} tags={tags.map((t) => ({ id: t.id, name: t.nameFr }))} />;
 }

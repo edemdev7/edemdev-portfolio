@@ -3,10 +3,12 @@ import { and, desc, eq, inArray, max, ne, notInArray, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db, schema } from "@/db";
+import type { Doc } from "@/db/schema";
 import { getAdmin } from "@/lib/admin";
 import { discard } from "@/lib/media/storage";
-import { mediaUse } from "./queries";
-import { draftSchema, id as uuid, LIMIT, localeSchema, missing, slugSchema, type Fail, type Result } from "./rules";
+import { cleanDoc, mediaIn } from "./format";
+import { mediaOf, mediaUse, type MediaItem } from "./queries";
+import { draftSchema, id as uuid, LIMIT, localeSchema, missing, slugSchema, type Fail, type Result, type TranslationInput } from "./rules";
 import { searchVector } from "./search";
 import { countWords, docText, readingTime, slugify } from "./text";
 
@@ -23,7 +25,7 @@ async function run<S extends z.ZodType, T extends object>(schemaOf: S, raw: unkn
   const parsed = schemaOf.safeParse(raw);
   if (!parsed.success) {
     const issue = parsed.error.issues[0]!, field = String(issue.path.findLast((p) => typeof p === "string") ?? "");
-    return fail("invalid", field === "slug" ? "L'adresse ne peut contenir que des lettres sans accent, des chiffres et des tirets." : field === "content" ? "Le contenu est trop long ou contient un élément inconnu." : "Une information est trop longue ou invalide.", { fields: field ? { [field]: issue.message } : undefined });
+    return fail("invalid", field === "slug" ? "L'adresse ne peut contenir que des lettres sans accent, des chiffres et des tirets." : field === "content" ? issue.message === "too long" ? "L'article est trop long pour être enregistré. Coupez-le en deux." : "Le contenu comporte un élément inconnu." : "Une information est trop longue ou invalide.", { fields: field ? { [field]: issue.message } : undefined });
   }
   try { return await work(parsed.data); } catch (error) {
     const pg = (error as { cause?: { code?: string; constraint?: string } }).cause;
@@ -99,6 +101,28 @@ async function keep(tx: Tx, articleId: string, locale: "fr" | "en", reason: "aut
   await tx.insert(revision).values({ articleId, locale, reason, snapshot });
   const recent = tx.select({ id: revision.id }).from(revision).where(and(same, eq(revision.reason, "auto"))).orderBy(desc(revision.createdAt)).limit(40);
   await tx.delete(revision).where(and(same, eq(revision.reason, "auto"), notInArray(revision.id, recent)));
+}
+
+/* ---------- History ---------- */
+
+export type RevisionItem = { id: string; reason: string; at: string; title: string };
+export async function listRevisions(raw: unknown): Promise<Result<{ revisions: RevisionItem[] }>> {
+  return run(z.object({ id: uuid, locale: localeSchema }), raw, async (d) => {
+    const rows = await db().select({ id: revision.id, reason: revision.reason, at: revision.createdAt, title: sql<string>`coalesce(${revision.snapshot}->>'title', '')` }).from(revision)
+      .where(and(eq(revision.articleId, d.id), eq(revision.locale, d.locale))).orderBy(desc(revision.createdAt)).limit(100);
+    return { ok: true, revisions: rows.map((r) => ({ ...r, at: r.at.toISOString() })) };
+  });
+}
+type Snapshot = Omit<TranslationInput, "locale" | "content"> & { content: Doc };
+export type RevisionFull = Pick<Snapshot, "title" | "subtitle" | "description" | "seoTitle" | "seoDescription" | "content"> & { media: MediaItem[] };
+export async function readRevision(raw: unknown): Promise<Result<{ revision: RevisionFull }>> {
+  return run(uuid, raw, async (which) => {
+    const [r] = await db().select().from(revision).where(eq(revision.id, which));
+    if (!r) return fail("gone", "Cette version n'existe plus.");
+    const { title, subtitle, description, seoTitle, seoDescription, content } = r.snapshot as Snapshot;
+    const doc = cleanDoc(content) ?? { type: "doc" as const, content: [] };
+    return { ok: true, revision: { title, subtitle, description, seoTitle, seoDescription, content: doc, media: await mediaOf(mediaIn(doc)) } };
+  });
 }
 
 /* ---------- Online ---------- */

@@ -1,6 +1,6 @@
 # Blog Studio
 
-L'espace privé du blog, à l'adresse `/admin`. Ce guide couvre les lots 1 et 2 : la base de données, la connexion, les articles et les images.
+L'espace privé du blog, à l'adresse `/admin`. Ce guide couvre la base de données, la connexion, les articles, l'éditeur et les images.
 
 ## Mise en route
 
@@ -69,6 +69,18 @@ Votre compte est copié avec la branche : même mot de passe, même double véri
 - **Pour publier**, il faut un titre, une description, un contenu, une couverture et une catégorie. L'anglais est facultatif.
 - **Images.** JPEG, PNG, WebP, AVIF ou GIF. Les grandes photos sont réduites avant l'envoi. Chaque image est redessinée en WebP, sans lieu de prise de vue ni autre donnée cachée. Une image utilisée ne peut pas être supprimée.
 
+## L'éditeur
+
+- **Raccourcis** : `Ctrl+B`, `Ctrl+I`, `Ctrl+U`, `Ctrl+K` pour un lien, `Ctrl+Z` et `Ctrl+Maj+Z`, `Ctrl+S`. En début de ligne : `## ` pour un titre, `- ` pour une liste, `> ` pour une citation, ` ```ts ` pour du code.
+- **Titres** : « Titre 1 » à « Titre 4 ». Le titre de l'article reste le seul h1 de la page ; Titre 1 devient donc un h2 pour Google.
+- **Images** : bouton Image, glisser-déposer ou coller. Cliquez sur une image pour régler sa taille, son côté et sa description.
+- **Vidéos** : YouTube, Vimeo et Dailymotion. Rien n'est demandé à ces sites avant que le lecteur appuie sur lecture.
+- **Collage** depuis Word, Google Docs ou une page web : la structure est gardée, les polices et les couleurs d'origine sont laissées de côté. Les images distantes sont à importer.
+- **Affichage** : Écrire, Côte à côte (grand écran) ou Aperçu.
+- **Historique** (menu à trois points) : une version toutes les dix minutes au plus, et chaque publication. Reprendre une version met l'actuelle dans l'historique.
+
+`src/lib/blog/format.ts` décrit tout ce qu'un article peut contenir : blocs, polices, tailles, couleurs, langages, vidéos. Les couleurs et les polices y sont des noms, définis dans `src/components/blog/article.css` : les changer là restyle tous les articles. Le même fichier nettoie chaque enregistrement, et `ArticleBody.tsx` affiche les articles sans jamais injecter de HTML.
+
 ## Commandes
 
 | Commande | Rôle |
@@ -87,7 +99,7 @@ Sur Vercel, chaque mise en production applique d'abord les migrations. Si une mi
 - **Vérification côté serveur.** Chaque page, action ou route du studio commence par `requireAdmin()` (`src/lib/admin.ts`). Le contrôle fait par `src/proxy.ts` évite seulement un chargement inutile : il ne protège rien à lui seul.
 - **Double vérification obligatoire.** Rien ne s'ouvre avant son activation.
 - **Essais limités** : 8 mots de passe par quart d'heure, 10 codes par tranche de 5 minutes.
-- **Actions** (`src/lib/blog/actions.ts`) : session, puis données, puis travail. Un contenu qui comporte un élément inconnu est refusé.
+- **Actions** (`src/lib/blog/actions.ts`) : session, puis données, puis travail. Le contenu est reconstruit à partir d'une liste d'éléments autorisés : un bloc inconnu est refusé, un attribut inconnu ou un lien dangereux disparaît.
 - **En base** : mot de passe haché, clé et codes de secours chiffrés.
 
 ## Données

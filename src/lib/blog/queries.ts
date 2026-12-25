@@ -1,17 +1,20 @@
 import "server-only";
 import { and, asc, count, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
+import { mediaIn } from "./format";
 import { mediaUrl } from "@/lib/media/storage";
 
 const { article, articleLive, articleTag, articleTranslation, category, event, media, tag } = schema;
 export type State = "draft" | "published" | "scheduled" | "archived";
 export const PAGE = 20;
 
-export type MediaItem = { id: string; url: string; thumb: string; width: number; height: number; bytes: number; alt: string; name: string; createdAt: string };
+export type MediaItem = { id: string; url: string; thumb: string; width: number; height: number; bytes: number; alt: string; name: string; createdAt: string; sizes: { width: number; url: string }[] };
 export const asMedia = (m: typeof media.$inferSelect): MediaItem => ({
   id: m.id, url: mediaUrl(m.key), thumb: mediaUrl(m.sizes.find((s) => s.width >= 480)?.key ?? m.key), width: m.width, height: m.height,
   bytes: m.bytes + m.sizes.reduce((n, s) => n + s.bytes, 0), alt: m.alt, name: m.originalName, createdAt: m.createdAt.toISOString(),
+  sizes: [...m.sizes, m].map((s) => ({ width: s.width, url: mediaUrl(s.key) })).sort((a, b) => a.width - b.width),
 });
+export const mediaOf = async (ids: string[]) => (ids.length ? (await db().select().from(media).where(inArray(media.id, ids))).map(asMedia) : []);
 
 const stateOf = (status: string, at: Date | null): State => (status === "published" && at && at > new Date() ? "scheduled" : status as State);
 const like = (q: string) => `%${q.replace(/[\\%_]/g, "\\$&")}%`;
@@ -57,6 +60,7 @@ export async function getArticle(id: string) {
     id: a.id, version: a.version, state: stateOf(a.status, a.publishedAt), publishedAt: a.publishedAt?.toISOString() ?? null, updatedAt: a.updatedAt.toISOString(),
     categoryId: a.categoryId, cover: a.cover ? asMedia(a.cover) : null, tagIds: a.tags.map((t) => t.tagId),
     changed: a.live.some((l) => a.updatedAt > l.updatedAt), live: a.live.map((l) => ({ locale: l.locale, slug: l.slug })),
+    media: await mediaOf(mediaIn(...a.translations.map((t) => t.content))),
     translations: a.translations.map(({ locale, slug, title, subtitle, description, seoTitle, seoDescription, content }) => ({ locale, slug, title, subtitle, description, seoTitle, seoDescription, content })),
   };
 }

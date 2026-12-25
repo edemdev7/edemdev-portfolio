@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "../globals.css";
 import "./admin.css";
+import "@/components/blog/article.css";
 import { fontVariables } from "@/fonts";
 
 export const viewport: Viewport = { themeColor: "#100a26", colorScheme: "dark" };

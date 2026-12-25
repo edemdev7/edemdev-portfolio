@@ -1,20 +1,30 @@
 "use client";
-import { ArrowLeft, Check, CloudOff, ImagePlus, LoaderCircle, X } from "lucide-react";
+import { ArrowLeft, Check, CloudOff, Columns2, Eye, ImagePlus, LoaderCircle, PenLine, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import dynamic from "next/dynamic";
+import { useCallback, useDeferredValue, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import type { Doc } from "@/db/schema";
 import { addTag, addTranslation, articleVersion, deleteArticle, describeMedia, discardChanges, duplicateArticle, publishArticle, removeTranslation, saveDraft, withdrawArticle } from "@/lib/blog/actions";
 import type { ArticleFull, MediaItem } from "@/lib/blog/queries";
 import { LIMIT, SLUG, type Fail, type Result } from "@/lib/blog/rules";
-import { countWords, docFromPlain, docToPlain, readingTime, slugify } from "@/lib/blog/text";
+import { cleanDoc, same } from "@/lib/blog/format";
+import { countCharacters, countWords, docText, readingTime, slugify } from "@/lib/blog/text";
 import { fromField, showTime, toField } from "@/lib/when";
 import { Menu } from "./ArticleRows";
 import { Confirm, Dialog } from "./Dialog";
+import { ArticleView } from "../blog/ArticleView";
+import { createLibrary } from "./editor/library";
+import { History } from "./History";
 import { MediaPicker } from "./Media";
 import { StateTag } from "./State";
 
+/** Loaded with this page only: the lists and the library do not carry the weight of the editor. */
+const RichEditor = dynamic(() => import("./editor/RichEditor"), { ssr: false, loading: () => <p className="text-soft" role="status">Ouverture de l&apos;éditeur…</p> });
+
 type Locale = "fr" | "en";
-type Text = { slug: string; title: string; subtitle: string; description: string; seoTitle: string; seoDescription: string; body: string };
+type View = "write" | "both" | "read";
+type Text = { slug: string; title: string; subtitle: string; description: string; seoTitle: string; seoDescription: string; content: Doc };
 type Draft = { categoryId: string | null; cover: MediaItem | null; tagIds: string[]; texts: Partial<Record<Locale, Text>> };
 type Saving = { kind: "saved" | "waiting" | "saving" } | { kind: "error"; fail: Fail };
 type Named = { id: string; name: string };
@@ -22,17 +32,22 @@ type Named = { id: string; name: string };
 const NAMES = { fr: "Français", en: "Anglais" } as const;
 const OFFLINE: Fail = { ok: false, code: "failed", message: "La connexion est coupée." };
 const isDraftSlug = (s: string) => /^brouillon-[0-9a-f]{8}$/.test(s);
-const read = (a: ArticleFull): Draft => ({ categoryId: a.categoryId, cover: a.cover, tagIds: a.tagIds, texts: Object.fromEntries(a.translations.map(({ locale, content, ...t }) => [locale, { ...t, body: docToPlain(content) }])) });
+const read = (a: ArticleFull): Draft => ({ categoryId: a.categoryId, cover: a.cover, tagIds: a.tagIds, texts: Object.fromEntries(a.translations.map(({ locale, content, ...t }) => [locale, { ...t, content: cleanDoc(content) ?? content }])) });
 const call = <T extends object>(p: Promise<Result<T>>): Promise<Result<T>> => p.catch(() => OFFLINE);
 
 /** Mirrors unsaved text on this device: a lost connection, a closed tab or a flat battery loses nothing. */
 const shelf = {
   put(id: string, version: number, draft: Draft) { try { localStorage.setItem(`studio:${id}`, JSON.stringify({ version, draft, at: Date.now() })); } catch { /* full or refused: the server copy remains */ } },
-  get(id: string) { try { return JSON.parse(localStorage.getItem(`studio:${id}`) ?? "null") as { version: number; draft: Draft; at: number } | null; } catch { return null; } },
+  get(id: string) {
+    try {
+      const kept = JSON.parse(localStorage.getItem(`studio:${id}`) ?? "null") as { version: number; draft: Draft; at: number } | null;
+      return kept && Object.values(kept.draft.texts).every((t) => cleanDoc(t?.content)) ? kept : null;
+    } catch { return null; }
+  },
   drop(id: string) { try { localStorage.removeItem(`studio:${id}`); } catch { /* nothing to drop */ } },
 };
 
-export function ArticleEditor({ article, categories, tags, site, start: first }: { article: ArticleFull; categories: Named[]; tags: Named[]; site: string; start: Locale }) {
+export function ArticleEditor({ article, categories, tags, site, author, start: first }: { article: ArticleFull; categories: Named[]; tags: Named[]; site: string; author: string; start: Locale }) {
   const router = useRouter();
   const [draft, setDraft] = useState(() => read(article));
   const [locale, setLocale] = useState<Locale>(article.translations.some((t) => t.locale === first) ? first : article.translations[0]!.locale);
@@ -42,7 +57,11 @@ export function ArticleEditor({ article, categories, tags, site, start: first }:
   const [found, setFound] = useState<ReturnType<typeof shelf.get>>(null);
   const [problem, setProblem] = useState<Fail>();
   const [done, setDone] = useState("");
-  const [open, setOpen] = useState<"" | "cover" | "when" | "delete" | "withdraw" | "discard" | "language">("");
+  const [open, setOpen] = useState<"" | "cover" | "when" | "delete" | "withdraw" | "discard" | "language" | "history">("");
+  const [view, setView] = useState<View>("write");
+  const [seed, setSeed] = useState(0); // changes when the text is replaced from outside the editor
+  const [library] = useState(() => createLibrary(article.media));
+  const media = useSyncExternalStore(library.listen, library.list, library.list);
   const [busy, start] = useTransition();
   const locales = (["fr", "en"] as const).filter((l) => draft.texts[l]);
   const text = draft.texts[locale]!;
@@ -58,7 +77,7 @@ export function ArticleEditor({ article, categories, tags, site, start: first }:
     if ((n.stop && !replacing) || (n.edits === n.stored && !replacing)) return n.edits === n.stored;
     const turn = n.edits, sent = n.draft;
     const goodSlug = (l: Locale, s: string) => (SLUG.test(s) && s.length <= LIMIT.slug && !n.taken.includes(`${l}/${s}`) ? s : n.saved[l]!);
-    const translations = (Object.entries(sent.texts) as [Locale, Text][]).map(([l, { body, slug, ...t }]) => ({ ...t, locale: l, slug: goodSlug(l, slug), content: docFromPlain(body) }));
+    const translations = (Object.entries(sent.texts) as [Locale, Text][]).map(([l, { slug, ...t }]) => ({ ...t, locale: l, slug: goodSlug(l, slug) }));
     setSaving({ kind: "saving" });
     const work = (async () => {
       const r = await call(saveDraft({ id: article.id, version: n.version, categoryId: sent.categoryId, coverId: sent.cover?.id ?? null, tagIds: sent.tagIds, translations, replacing }));
@@ -102,7 +121,7 @@ export function ArticleEditor({ article, categories, tags, site, start: first }:
   useEffect(() => {
     const n = now.current;
     const left = shelf.get(article.id);
-    if (left && JSON.stringify(left.draft.texts) !== JSON.stringify(read(article).texts)) setFound(left); else shelf.drop(article.id);
+    if (left && !same(left.draft.texts, read(article).texts)) setFound(left); else shelf.drop(article.id);
     // The back button, or a tab opened yesterday, can show an old copy.
     const check = async () => {
       if (document.hidden || n.edits !== n.stored || n.flying) return;
@@ -149,7 +168,8 @@ export function ArticleEditor({ article, categories, tags, site, start: first }:
     const follows = !status.live.some((l) => l.locale === locale) && (isDraftSlug(text.slug) || text.slug === slugify(text.title));
     write({ title, ...(follows && slugify(title) ? { slug: slugify(title) } : {}) });
   };
-  const words = countWords(text.body);
+  const written = docText(text.content), words = countWords(written), letters = countCharacters(written);
+  const shown = useDeferredValue(draft).texts[locale] ?? text;
   const online = status.state === "published" || status.state === "scheduled";
   const other = locale === "fr" ? "en" : "fr";
   const fail = saving.kind === "error" ? saving.fail : undefined;
@@ -158,14 +178,16 @@ export function ArticleEditor({ article, categories, tags, site, start: first }:
     <>
       <h1 className="sr-only">Écrire un article</h1>
       <div className="ed-bar"><div className="flex items-center gap-3">
-        <Link href="/admin/blog/articles" className="icon-btn" aria-label="Retour aux articles"><ArrowLeft size={20} aria-hidden /></Link>
+        <Link href="/admin/blog/articles" className="icon-btn ed-back" aria-label="Retour aux articles"><ArrowLeft size={20} aria-hidden /></Link>
         <StateTag state={status.state} />
         <span className="ed-save" role="status" data-kind={saving.kind}>
           {saving.kind === "saved" ? <><Check size={17} aria-hidden /><span>{status.changed ? "Enregistré, pas encore en ligne" : "Toutes les modifications sont enregistrées"}</span></> : saving.kind === "error" ? <><CloudOff size={17} aria-hidden /><span>Non enregistré</span></> : <><LoaderCircle size={17} aria-hidden /><span>Enregistrement en cours</span></>}
         </span>
-        <span className="ml-auto flex items-center gap-2">
+        <span className="ed-views" role="group" aria-label="Affichage">{([["write", "Écrire", PenLine], ["both", "Côte à côte", Columns2], ["read", "Aperçu", Eye]] as const).map(([k, name, Icon]) => <button key={k} type="button" data-view={k} aria-pressed={view === k} onClick={() => { setView(k); window.scrollTo(0, 0); }}><Icon size={19} aria-hidden /><span>{name}</span></button>)}</span>
+        <span className="flex items-center gap-2">
           {online && !status.changed ? <span className="hidden text-soft sm:block">À jour</span> : <button type="button" className="sbtn sbtn-main" disabled={busy || fail?.code === "conflict"} onClick={() => (online ? publish(null) : (setProblem(undefined), setOpen("when")))}>{busy ? "Un instant…" : online ? "Mettre à jour" : "Publier"}</button>}
           <Menu label="Autres actions">
+            <button type="button" onClick={() => setOpen("history")}>Historique</button>
             {online && <button type="button" onClick={() => { setProblem(undefined); setOpen("when"); }}>Changer la date</button>}
             {online && status.changed && <button type="button" onClick={() => setOpen("discard")}>Revenir à la version en ligne</button>}
             <button type="button" onClick={() => act(() => duplicateArticle(article.id), (r) => router.push(`/admin/blog/articles/${r.id as string}`))}>Dupliquer</button>
@@ -175,7 +197,7 @@ export function ArticleEditor({ article, categories, tags, site, start: first }:
           </Menu>
         </span>
       </div>
-      {found && <div className="notice info mt-2" role="status"><p>Un texte non enregistré du {showTime(new Date(found.at))} a été retrouvé sur cet appareil.</p><div className="mt-3 flex flex-wrap gap-3"><button type="button" className="sbtn" onClick={() => { const f = found; setFound(null); change((d) => ({ ...f.draft, texts: Object.fromEntries(Object.entries(d.texts).map(([l, t]) => [l, f.draft.texts[l as Locale] ?? t])) })); }}>Le reprendre</button><button type="button" className="sbtn" onClick={() => { shelf.drop(article.id); setFound(null); }}>L&apos;oublier</button></div></div>}
+      {found && <div className="notice info mt-2" role="status"><p>Un texte non enregistré du {showTime(new Date(found.at))} a été retrouvé sur cet appareil.</p><div className="mt-3 flex flex-wrap gap-3"><button type="button" className="sbtn" onClick={() => { const f = found; setFound(null); change((d) => ({ ...f.draft, texts: Object.fromEntries(Object.entries(d.texts).map(([l, t]) => [l, f.draft.texts[l as Locale] ?? t])) })); setSeed((n) => n + 1); }}>Le reprendre</button><button type="button" className="sbtn" onClick={() => { shelf.drop(article.id); setFound(null); }}>L&apos;oublier</button></div></div>}
       {fail && <div className="notice mt-2" role="alert"><p>{fail.message}{fail.code !== "gone" && " Votre texte est gardé sur cet appareil."}</p><div className="mt-3 flex flex-wrap gap-3">
         {fail.code === "conflict" ? <><button type="button" className="sbtn" onClick={() => { shelf.drop(article.id); now.current.edits = now.current.stored; router.refresh(); }}>Prendre l&apos;autre version</button><button type="button" className="sbtn" onClick={() => { now.current.version = latest.current; void save(true); }}>Garder la mienne</button></>
           : <>{fail.code === "auth" && <a className="sbtn" href="/admin/login" target="_blank" rel="noreferrer">Se reconnecter</a>}{fail.code !== "gone" && <button type="button" className="sbtn" onClick={() => void save()}>Réessayer</button>}</>}
@@ -184,8 +206,8 @@ export function ArticleEditor({ article, categories, tags, site, start: first }:
       {done && <p className="notice good mt-2" role="status">{done}</p>}
       </div>
 
-      <div className="ed">
-        <div className="min-w-0">
+      <div className="ed" data-view={view}>
+        <div className="min-w-0 ed-write" hidden={view === "read"}>
           <div role="group" aria-label="Langue" className="seg mb-6">
             {locales.map((l) => <button key={l} type="button" aria-pressed={l === locale} onClick={() => setLocale(l)}>{NAMES[l]}</button>)}
             {!draft.texts[other] && <button type="button" disabled={busy} onClick={() => act(() => addTranslation({ id: article.id, locale: other }), () => router.replace(`/admin/blog/articles/${article.id}?langue=${other}`, { scroll: false }))}>Ajouter {other === "en" ? "l'anglais" : "le français"}</button>}
@@ -193,12 +215,16 @@ export function ArticleEditor({ article, categories, tags, site, start: first }:
           <div key={locale} lang={locale}>
             <Grow className="ed-title" label="Titre" placeholder="Titre de l'article" max={LIMIT.title} value={text.title} invalid={lacking("title")} onChange={retitle} />
             <Grow className="ed-sub" label="Sous-titre" placeholder="Sous-titre, facultatif" max={LIMIT.subtitle} value={text.subtitle} onChange={(subtitle) => write({ subtitle })} />
-            <Grow className="ed-body" label="Contenu" placeholder="Votre article" value={text.body} multi invalid={lacking("content")} onChange={(body) => write({ body })} />
-            <p className="mt-3 text-sm text-soft">{words.toLocaleString("fr-FR")} {words > 1 ? "mots" : "mot"}, {readingTime(words)} min de lecture. Texte simple pour l&apos;instant : une ligne vide commence un paragraphe. La mise en forme arrive avec le lot 3.</p>
+            <RichEditor key={`${locale}/${seed}`} locale={locale} content={text.content} library={library} invalid={lacking("content")} onChange={(content) => write({ content })} />
+            <p className="ed-count" role="note">{words.toLocaleString("fr-FR")} {words > 1 ? "mots" : "mot"}, {letters.toLocaleString("fr-FR")} {letters > 1 ? "caractères" : "caractère"}, {readingTime(words)} min de lecture</p>
           </div>
         </div>
 
-        <aside className="ed-side" aria-label="Réglages de l'article">
+        {view !== "write" && <section className="ed-preview" aria-label="Aperçu">
+          <ArticleView locale={locale} title={shown.title} subtitle={shown.subtitle} author={author} date={status.publishedAt ?? article.updatedAt} category={categories.find((c) => c.id === draft.categoryId)?.name ?? null} tags={draft.tagIds.flatMap((id) => tags.find((t) => t.id === id)?.name ?? [])} minutes={readingTime(words)} cover={draft.cover} doc={shown.content} media={media} />
+        </section>}
+
+        <aside className="ed-side" aria-label="Réglages de l'article" hidden={view !== "write"}>
           <section data-invalid={lacking("cover") || undefined}><h2>Couverture</h2>
             {draft.cover ? <>
               <img src={draft.cover.thumb} alt={draft.cover.alt} className="mt-3 aspect-video w-full rounded object-cover" />
@@ -223,6 +249,14 @@ export function ArticleEditor({ article, categories, tags, site, start: first }:
       </div>
 
       <MediaPicker open={open === "cover"} onClose={() => setOpen("")} picked={draft.cover?.id} onPick={(cover) => { change((d) => ({ ...d, cover })); setOpen(""); }} />
+      <History open={open === "history"} id={article.id} locale={locale} busy={busy} onClose={() => setOpen("")} onRestore={({ media: pictures, ...old }) => start(async () => {
+        const n = now.current;
+        if (n.edits !== n.stored && !(await save())) { setOpen(""); return; }
+        library.add(...pictures);
+        change((d) => ({ ...d, texts: { ...d.texts, [locale]: { ...d.texts[locale]!, ...old } } }));
+        setSeed((x) => x + 1); setOpen(""); setView("write");
+        if (await save(true)) setDone("Cette version est de retour dans le brouillon.");
+      })} />
       <When open={open === "when"} current={online ? status.publishedAt : null} busy={busy} error={problem?.message} onClose={() => setOpen("")} onPublish={publish} />
       <Confirm open={open === "delete"} title="Supprimer cet article ?" action="Supprimer définitivement" danger busy={busy} error={problem?.message} onClose={() => setOpen("")} onConfirm={() => start(async () => { const n = now.current; window.clearTimeout(n.timer); const r = await call(deleteArticle(article.id)); if (!r.ok) return setProblem(r); n.stored = n.edits; shelf.drop(article.id); router.replace("/admin/blog/articles"); })}>
         <p>L&apos;article, son historique et ses statistiques seront effacés. Cette action ne peut pas être annulée.</p>
@@ -236,7 +270,7 @@ export function ArticleEditor({ article, categories, tags, site, start: first }:
 }
 
 /** A text area that grows with its text. */
-function Grow({ label, value, onChange, className, placeholder, max, multi, invalid }: { label: string; value: string; onChange: (v: string) => void; className: string; placeholder: string; max?: number; multi?: boolean; invalid?: boolean }) {
+function Grow({ label, value, onChange, className, placeholder, max, invalid }: { label: string; value: string; onChange: (v: string) => void; className: string; placeholder: string; max?: number; invalid?: boolean }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const el = ref.current!;
@@ -245,7 +279,7 @@ function Grow({ label, value, onChange, className, placeholder, max, multi, inva
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
   }, [value]);
-  return <textarea ref={ref} rows={1} className={`ed-grow ${className}`} aria-label={label} aria-invalid={invalid || undefined} placeholder={placeholder} maxLength={max} value={value} onKeyDown={(e) => { if (!multi && e.key === "Enter") e.preventDefault(); }} onChange={(e) => onChange(multi ? e.target.value : e.target.value.replace(/\n+/g, " "))} />;
+  return <textarea ref={ref} rows={1} className={`ed-grow ${className}`} aria-label={label} aria-invalid={invalid || undefined} placeholder={placeholder} maxLength={max} value={value} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} onChange={(e) => onChange(e.target.value.replace(/\n+/g, " "))} />;
 }
 
 function Alt({ media, onSaved }: { media: MediaItem; onSaved: (alt: string) => void }) {
